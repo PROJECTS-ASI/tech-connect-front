@@ -73,7 +73,7 @@ export async function deletePost(postId: string) {
     const { error } = await supabase.from('posts').delete().eq('id', postId);
     if (error) throw error;
 
-    // 2. Eliminar imagen de Storage si existe
+    // 3. Eliminar imagen de Storage si existe
     if (post.image_url) {
         try {
             const imageUrl = new URL(post.image_url)
