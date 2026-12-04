@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, Heart, X, Trash2, Pencil } from 'lucide-react'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
@@ -285,7 +285,7 @@ function FeedPage() {
 
     return (
         <div className="p-5 lg:p-7">
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_260px] gap-6 max-w-[1200px] mx-auto">
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,900px)_320px] gap-20 w-full">
                 {/* Feed principal */}
                 <section className="min-w-0">
                     {/* Bienvenida */}
@@ -488,16 +488,23 @@ function FeedPage() {
                                     </>
                                 )}
 
-                                <div className="border-t border-slate-100 mt-4 pt-3 flex items-center gap-5 text-xs text-slate-500">
-                                    <span className="flex items-center gap-1.5">
-                                        <Heart size={16} />
-                                        Me gusta
-                                    </span>
+                                <div className="border-t border-slate-100 pt-3 mt-3">
+                                    <div className="flex items-center gap-5 text-sm text-slate-500">
+                                        <div className="flex items-center gap-1.5">
+                                            <ThumbsUp size={18} />
+                                            <span>0</span>
+                                        </div>
 
-                                    <span className="flex items-center gap-1.5">
-                                        <MessageCircle size={16} />
-                                        Comentar
-                                    </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <ThumbsDown size={18} />
+                                            <span>0</span>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5">
+                                            <MessageCircle size={18} />
+                                            <span>0</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </article>
                         ))}

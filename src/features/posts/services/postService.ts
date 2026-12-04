@@ -81,3 +81,9 @@ export async function deletePost(postId: string) {
     const { error } = await supabase.from('posts').delete().eq('id', postId);
     if (error) throw error;
 };
+
+export async function getPostById(postId: string) {
+    const { data, error } = await supabase.from('posts').select(`*,users(id,first_name,last_name,avatar_url,academic_cycle)`).eq('id', postId).single()
+    if (error) throw error;
+    return data;
+};

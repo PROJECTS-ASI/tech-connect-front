@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate  } from 'react-router-dom'
 import { Code2, Search, CircleHelp, Bell, ChevronDown } from 'lucide-react'
 
 import { supabase } from '../../lib/supabase'
@@ -14,6 +14,15 @@ interface UserProfile {
 
 function Navbar() {
     const [profile, setProfile] = useState<UserProfile | null>(null);
+    const navigate = useNavigate();
+    const [searchTerm, setSearchTerm] = useState('');
+
+    function handleSearch() {
+        const query = searchTerm.trim();
+        if (!query) return;
+
+        navigate(`/search?q=${encodeURIComponent(query)}`);
+    };
 
     useEffect(() => {
         async function loadProfile() {
@@ -52,15 +61,26 @@ function Navbar() {
             </Link>
 
             {/* Buscador */}
-            <div className="flex-1 max-w-[340px] relative ml-8">
-                <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <form onSubmit={(event) => { event.preventDefault(); handleSearch(); }} className="flex-1 max-w-[340px] relative ml-8">
+                <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
 
                 <input
                     type="text"
-                    placeholder="Buscar por usuario o publicación"
-                    className="w-full h-9 rounded-lg bg-slate-100 pl-10 pr-3 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:bg-white transition"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Buscar usuarios o publicaciones"
+                    className="w-full h-9 rounded-lg bg-slate-100 pl-10 pr-10 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:bg-white transition"
                 />
-            </div>
+
+                <button
+                    type="submit"
+                    aria-label="Buscar"
+                    disabled={!searchTerm.trim()}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                    <Search size={16} />
+                </button>
+            </form>
 
             {/* Acciones y usuario */}
             <div className="ml-auto flex items-center gap-5">
