@@ -30,7 +30,7 @@ const communities = [ 'Desarrollo de software', 'Ciberseguridad', 'Datos e IA' ]
 
 function Sidebar() {
     return (
-        <aside className="hidden lg:flex flex-col w-[250px] shrink-0 min-h-[calc(100vh-68px)] px-4 py-6 bg-slate-100">
+        <aside className="hidden lg:flex sticky top-[68px] h-[calc(100vh-68px)] self-start flex-col w-[250px] shrink-0 px-4 py-6 bg-slate-100">
             
             {/* Navegación principal */}
             <nav className="flex flex-col gap-1">
