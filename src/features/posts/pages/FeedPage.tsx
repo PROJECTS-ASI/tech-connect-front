@@ -4,6 +4,7 @@ import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
+import { Link } from 'react-router-dom'
 
 interface FeedPost {
     id: string
@@ -505,6 +506,12 @@ function FeedPage() {
                                             <span>0</span>
                                         </div>
                                     </div>
+                                </div>
+
+                                <div className="flex justify-end mt-3">
+                                    <Link to={`/posts/${post.id}`} className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+                                        Ver publicación →
+                                    </Link>
                                 </div>
                             </article>
                         ))}
