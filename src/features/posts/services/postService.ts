@@ -74,8 +74,10 @@ export async function deletePost(postId: string) {
         const imageUrl = new URL(post.image_url)
         const path = decodeURIComponent(imageUrl.pathname.split(`/object/public/${BUCKET_NAME}/`)[1]);
 
-        const { error: storageError } = await supabase.storage.from(BUCKET_NAME).remove([path]);
-        if (storageError) throw storageError;
+        if (path) {
+            const { error: storageError } = await supabase.storage.from(BUCKET_NAME).remove([path]);
+            if (storageError) throw storageError;
+        };
     };
 
     const { error } = await supabase.from('posts').delete().eq('id', postId);
