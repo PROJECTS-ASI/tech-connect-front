@@ -68,20 +68,25 @@ export async function deletePost(postId: string) {
     // 1. Obtener la publicación
     const { data: post, error: fetchError } = await supabase.from('posts').select('image_url').eq('id', postId).single();
     if (fetchError) throw fetchError;
+    
+    // 2. Eliminar post
+    const { error } = await supabase.from('posts').delete().eq('id', postId);
+    if (error) throw error;
 
     // 2. Eliminar imagen de Storage si existe
     if (post.image_url) {
-        const imageUrl = new URL(post.image_url)
-        const path = decodeURIComponent(imageUrl.pathname.split(`/object/public/${BUCKET_NAME}/`)[1]);
+        try {
+            const imageUrl = new URL(post.image_url)
+            const path = decodeURIComponent(imageUrl.pathname.split(`/object/public/${BUCKET_NAME}/`)[1] ?? '');
 
-        if (path) {
-            const { error: storageError } = await supabase.storage.from(BUCKET_NAME).remove([path]);
-            if (storageError) throw storageError;
-        };
+            if (path) {
+                const { error: storageError } = await supabase.storage.from(BUCKET_NAME).remove([path]);
+                if (storageError) throw storageError;
+            };
+        } catch (error) {
+            console.error('La publicación se eliminó, pero no se pudo eliminar la imagen :', error);
+        }
     };
-
-    const { error } = await supabase.from('posts').delete().eq('id', postId);
-    if (error) throw error;
 };
 
 export async function getPostById(postId: string) {
