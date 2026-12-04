@@ -117,7 +117,6 @@ function PostDetailPage() {
             const updatedPost = await getPostById(post.id);
             setPost(updatedPost);
 
-            setPost(updatedPost);
             handleCancelEdit();
             setEditSuccess('Publicación actualizada correctamente.');
         } catch (error) {
