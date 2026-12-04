@@ -552,7 +552,7 @@ function FeedPage() {
                 )}
 
                 {/* Panel derecho */}
-                <aside className="hidden xl:block space-y-4">
+                <aside className="hidden xl:block sticky top-[88px] self-start space-y-4">
                     <div className="bg-[#102F60] rounded-xl p-5 text-white">
                         <p className="text-[10px] font-semibold tracking-wider text-blue-300">CERTUS TECH-CONNECT</p>
                         <h3 className="text-lg font-bold mt-3 leading-snug">Aprende, comparte y conecta.</h3>

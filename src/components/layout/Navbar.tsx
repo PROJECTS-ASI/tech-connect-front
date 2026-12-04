@@ -1,9 +1,10 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate  } from 'react-router-dom'
-import { Code2, Search, CircleHelp, Bell, ChevronDown } from 'lucide-react'
+import { Code2, Search, CircleHelp, Bell, ChevronDown, LogOut, UserRound } from 'lucide-react'
 
 import { supabase } from '../../lib/supabase'
+import { logoutUser } from '../../features/auth/services/authService'
 
 interface UserProfile {
     first_name: string
@@ -16,12 +17,24 @@ function Navbar() {
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState('');
+    const [showUserMenu, setShowUserMenu] = useState(false);
 
     function handleSearch() {
         const query = searchTerm.trim();
         if (!query) return;
 
         navigate(`/search?q=${encodeURIComponent(query)}`);
+    };
+
+    async function handleSignOut() {
+        try {
+            await logoutUser();
+
+            setShowUserMenu(false);
+            navigate('/login', { replace: true });
+        } catch (error) {
+            console.error('Error al cerrar sesión:', error);
+        }
     };
 
     useEffect(() => {
@@ -46,7 +59,7 @@ function Navbar() {
     const initials = profile ? `${profile.first_name.charAt(0)}${profile.last_name.charAt(0)}`.toUpperCase() : 'U';
 
     return (
-        <header className="h-[68px] w-full bg-white border-b border-slate-200 flex items-center px-6 gap-6">
+        <header className="sticky top-0 z-40 h-[68px] w-full bg-white border-b border-slate-200 flex items-center px-6 gap-6">
 
             {/* Logo */}
             <Link to="/feed" className="flex items-center gap-2 shrink-0">
@@ -96,20 +109,67 @@ function Navbar() {
                 <div className="h-7 border-l border-slate-200" />
 
                 {/* Usuario */}
-                <button type="button" className="flex items-center gap-3">
-                    {profile?.avatar_url ? ( <img src={profile.avatar_url} alt="Foto de perfil" className="w-9 h-9 rounded-full object-cover" />) : (
-                        <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-semibold">
-                            {initials}
+                <div className="relative">
+                    <button
+                        type="button"
+                        onClick={() => setShowUserMenu(!showUserMenu)}
+                        aria-expanded={showUserMenu}
+                        className="flex items-center gap-3"
+                    >
+                        {profile?.avatar_url ? (
+                            <img
+                                src={profile.avatar_url}
+                                alt="Foto de perfil"
+                                className="w-9 h-9 rounded-full object-cover"
+                            />
+                        ) : (
+                            <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-semibold">
+                                {initials}
+                            </div>
+                        )}
+
+                        <div className="hidden sm:block text-left leading-tight">
+                            <p className="text-xs font-semibold text-slate-800">{fullName}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">
+                                {profile?.academic_cycle || 'Estudiante de TI'}
+                            </p>
+                        </div>
+
+                        <ChevronDown
+                            size={16}
+                            className={`text-slate-500 transition-transform ${showUserMenu ? 'rotate-180' : ''}`}
+                        />
+                    </button>
+
+                    {showUserMenu && (
+                        <div className="absolute right-0 top-full mt-3 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50">
+                            {/* Mi perfil */}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowUserMenu(false);
+                                    navigate('/profile/ID_DEL_USUARIO');
+                                }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                            >
+                                <UserRound size={18} />
+                                <span>Mi perfil</span>
+                            </button>
+
+                            <div className="border-t border-slate-100 my-1" />
+
+                            {/* Cerrar sesión */}
+                            <button
+                                type="button"
+                                onClick={handleSignOut}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors"
+                            >
+                                <LogOut size={18} />
+                                <span>Cerrar sesión</span>
+                            </button>
                         </div>
                     )}
-
-                    <div className="hidden sm:block text-left leading-tight">
-                        <p className="text-xs font-semibold text-slate-800"> {fullName}</p>
-                        <p className="text-[10px] text-slate-500 mt-0.5"> {profile?.academic_cycle || 'Estudiante de TI'}</p>
-                    </div>
-
-                    <ChevronDown size={16} className="text-slate-500" />
-                </button>
+                </div>
             </div>
         </header>
     );
