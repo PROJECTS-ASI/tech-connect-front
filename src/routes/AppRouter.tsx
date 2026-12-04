@@ -5,6 +5,8 @@ import RegisterPage from '../features/auth/pages/RegisterPage'
 import LoginPage from '../features/auth/pages/LoginPage'
 import MainLayout from '../components/layout/MainLayout'
 import FeedPage from '../features/posts/pages/FeedPage';
+import SearchPage from '../features/search/pages/SearchPage';
+import PostDetailPage from '../features/posts/pages/PostDetailPage';
 
 function PagePlaceholder({ title }: { title: string }) {
     return (
@@ -27,6 +29,10 @@ function AppRouter() {
                     <Route path="/" element={<Navigate to="/feed" replace />} />
 
                     <Route path="/feed" element={<FeedPage />} />
+
+                    <Route path="/search" element={<SearchPage />} />
+
+                    <Route path="/posts/:postId" element={<PostDetailPage />} />
 
                     <Route path="/events" element={<PagePlaceholder title="Eventos y hackathons" />}/>
 
