@@ -6,6 +6,8 @@ import LoginPage from '../features/auth/pages/LoginPage';
 
 import MainLayout from '../components/layout/MainLayout';
 import FeedPage from '../features/posts/pages/FeedPage';
+import SearchPage from '../features/search/pages/SearchPage';
+import PostDetailPage from '../features/posts/pages/PostDetailPage';
 
 import EventsPage from '../features/events/pages/EventsPage';
 import EventDetailPage from '../features/events/pages/EventDetailPage';
@@ -30,12 +32,20 @@ function AppRouter() {
                 <Route element={<MainLayout />}>
                     <Route path="/" element={<Navigate to="/feed" replace />} />
 
+                    {/* Feed */}
                     <Route path="/feed" element={<FeedPage />} />
+
+                    {/* Búsqueda */}
+                    <Route path="/search" element={<SearchPage />} />
+
+                    {/* Detalle de publicaciones */}
+                    <Route path="/posts/:postId" element={<PostDetailPage />} />
 
                     {/* Eventos y hackathons */}
                     <Route path="/events" element={<EventsPage />} />
                     <Route path="/events/:id" element={<EventDetailPage />} />
 
+                    {/* Otras secciones */}
                     <Route
                         path="/discover"
                         element={<PagePlaceholder title="Descubrir personas" />}

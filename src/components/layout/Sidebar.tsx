@@ -30,7 +30,8 @@ const communities = [ 'Desarrollo de software', 'Ciberseguridad', 'Datos e IA' ]
 
 function Sidebar() {
     return (
-        <aside className="hidden lg:flex flex-col w-[190px] shrink-0 min-h-[calc(100vh-68px)] px-3 py-6 bg-slate-100">
+        <aside className="hidden lg:flex sticky top-[68px] h-[calc(100vh-68px)] self-start flex-col w-[250px] shrink-0 px-4 py-6 bg-slate-100">
+            
             {/* Navegación principal */}
             <nav className="flex flex-col gap-1">
                 {navigationItems.map((item) => {
@@ -38,11 +39,11 @@ function Sidebar() {
 
                     return (
                         <NavLink key={item.path} to={item.path} className={({ isActive }) =>
-                            `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors 
+                            `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors 
                             ${ isActive ? 'bg-[#102F60] text-white' : 'text-slate-700 hover:bg-slate-200' }`
                         }>
                         
-                            <Icon size={16} />
+                            <Icon size={18} />
                             <span className="flex-1"> {item.label} </span>
 
                             {item.badge && ( <span className="text-[10px]"> {item.badge} </span>)}
@@ -53,12 +54,12 @@ function Sidebar() {
 
             {/* Comunidades */}
             <div className="mt-6 pt-5 border-t border-slate-200">
-                <h3 className="text-[9px] font-bold tracking-[0.15em] text-slate-500 mb-3 px-2">TUS COMUNIDADES</h3>
+                <h3 className="text-[10px] font-bold tracking-[0.15em] text-slate-500 mb-3 px-2">TUS COMUNIDADES</h3>
 
                 <div className="flex flex-col gap-3">
                     {communities.map((community) => (
                         <button key={community} type="button"
-                            className="flex items-center gap-2 px-2 text-left text-[10px] text-slate-700 hover:text-blue-600 transition"
+                            className="flex items-center gap-2 px-2 text-left text-xs text-slate-700 hover:text-blue-600 transition"
                         >
                             <Hash size={13} className="text-blue-500 shrink-0" />
                             <span>{community}</span>
