@@ -1,103 +1,429 @@
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { eventsData } from '../data/eventsData'
-import EventCard from '../components/EventCard'
+import {
+    UsersRound,
+    ArrowRight,
+    CircleHelp,
+    Ticket,
+    ArrowLeft,
+} from 'lucide-react'
 
-type EventFilter = 'ALL' | 'EVENT' | 'HACKATHON'
+import type { EventData } from '../data/eventsData'
+import { getEvents } from '../services/eventsService'
+import { getRegisteredEventIds } from '../services/registrationsService'
+
+import EventCard from '../components/EventCard'
+import FeaturedEvent from '../components/FeaturedEvent'
+import EventFilters, {
+    type EventFiltersState,
+} from '../components/EventFilters'
+import EventResultsHeader from '../components/EventResultsHeader'
+
+function getRegistrationStatus(start: string, end: string) {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const startDate = new Date(`${start}T00:00:00`)
+    const endDate = new Date(`${end}T23:59:59`)
+
+    if (today < startDate) return 'UPCOMING'
+    if (today <= endDate) return 'OPEN'
+
+    return 'FINISHED'
+}
+
+function matchesCategory(
+    category: string,
+    eventCategory: string,
+    technologies: string[]
+) {
+    if (category === 'Todos') return true
+
+    const searchableText = [
+        eventCategory,
+        ...technologies,
+    ].join(' ').toLowerCase()
+
+    const categoryKeywords: Record<string, string[]> = {
+        Desarrollo: [
+            'desarrollo',
+            'web',
+            'frontend',
+            'backend',
+            'react',
+            'javascript',
+            'html',
+            'css',
+        ],
+        Ciberseguridad: [
+            'ciberseguridad',
+            'seguridad',
+            'ctf',
+            'hacking',
+        ],
+        'Datos e IA': [
+            'datos',
+            'inteligencia artificial',
+            'machine learning',
+            'python',
+            'ia',
+        ],
+        'Cloud y redes': [
+            'cloud',
+            'nube',
+            'redes',
+            'devops',
+        ],
+        Programación: [
+            'programación',
+            'python',
+            'javascript',
+            'java',
+            'react',
+            'código',
+        ],
+    }
+
+    const keywords = categoryKeywords[category] ?? [
+        category.toLowerCase(),
+    ]
+
+    return keywords.some((keyword) =>
+        searchableText.includes(keyword)
+    )
+}
 
 function EventsPage() {
-    const [filter, setFilter] = useState<EventFilter>('ALL')
     const navigate = useNavigate()
 
-    const filteredEvents = eventsData.filter((event) => {
-        return filter === 'ALL' || event.type === filter
+    const [events, setEvents] = useState<EventData[]>([])
+    const [loading, setLoading] = useState(true)
+    const [errorMessage, setErrorMessage] = useState('')
+
+    const [showMyRegistrations, setShowMyRegistrations] = useState(false)
+
+    const [filters, setFilters] = useState<EventFiltersState>({
+        search: '',
+        status: 'ALL',
+        modality: 'ALL',
+        category: 'Todos',
     })
 
+    // Carga los concursos desde el servicio.
+    useEffect(() => {
+        let isMounted = true
+
+        async function loadEvents() {
+            try {
+                setLoading(true)
+                setErrorMessage('')
+
+                const data = await getEvents()
+                const registeredIds = getRegisteredEventIds()
+
+                if (!isMounted) return
+
+                const eventsWithRegistrations = data.map((event) => ({
+                    ...event,
+                    isRegistered:
+                        event.isRegistered || registeredIds.includes(event.id),
+                }))
+
+                setEvents(eventsWithRegistrations)
+            } catch (error) {
+                console.error('Error al cargar concursos:', error)
+
+                if (isMounted) {
+                    setErrorMessage(
+                        'No fue posible cargar los concursos. Inténtalo nuevamente.'
+                    )
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false)
+                }
+            }
+        }
+
+        loadEvents()
+
+        return () => {
+            isMounted = false
+        }
+    }, [])
+
+    // Determina qué concursos se mostrarán.
+    const eventsToShow = useMemo(() => {
+        if (showMyRegistrations) {
+            return events.filter((event) => event.isRegistered)
+        }
+
+        return events
+    }, [showMyRegistrations, events])
+
+    const featuredEvent = events.find((event) => event.featured)
+
+    // Aplica los filtros al catálogo o a las inscripciones.
+    const filteredEvents = useMemo(() => {
+        const searchTerm = filters.search.trim().toLowerCase()
+
+        return eventsToShow
+            .filter((event) => {
+                const searchableText = [
+                    event.title,
+                    event.content,
+                    event.category ?? '',
+                    event.location,
+                    ...(event.technologies ?? []),
+                ].join(' ').toLowerCase()
+
+                const matchesSearch =
+                    !searchTerm || searchableText.includes(searchTerm)
+
+                const matchesStatus =
+                    filters.status === 'ALL' ||
+                    getRegistrationStatus(
+                        event.registrationStart,
+                        event.registrationEnd
+                    ) === filters.status
+
+                const matchesModality =
+                    filters.modality === 'ALL' ||
+                    event.modality === filters.modality
+
+                const matchesSelectedCategory = matchesCategory(
+                    filters.category,
+                    event.category ?? '',
+                    event.technologies ?? []
+                )
+
+                return (
+                    matchesSearch &&
+                    matchesStatus &&
+                    matchesModality &&
+                    matchesSelectedCategory
+                )
+            })
+            .sort((a, b) => Number(b.featured) - Number(a.featured))
+    }, [filters, eventsToShow])
+
+    // Cuenta las convocatorias abiertas.
+    const openRegistrationsCount = eventsToShow.filter((event) => {
+        return getRegistrationStatus(
+            event.registrationStart,
+            event.registrationEnd
+        ) === 'OPEN'
+    }).length
+
+    // Cambia entre catálogo e inscripciones.
+    const toggleMyRegistrations = () => {
+        setShowMyRegistrations((previous) => !previous)
+
+        setFilters({
+            search: '',
+            status: 'ALL',
+            modality: 'ALL',
+            category: 'Todos',
+        })
+    }
+
+    const clearFilters = () => {
+        setFilters({
+            search: '',
+            status: 'ALL',
+            modality: 'ALL',
+            category: 'Todos',
+        })
+    }
+
     return (
-        <main className="min-h-screen bg-slate-100 px-6 py-10">
+        <main className="min-h-screen bg-slate-100 px-6 py-8">
             <div className="mx-auto max-w-7xl">
 
-                <header className="mb-8">
-                    <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
-                        Tech-Connect
-                    </span>
-
-                    <h1 className="mt-2 text-3xl font-bold text-slate-900">
-                        Eventos y Hackathons
-                    </h1>
-
-                    <p className="mt-2 text-slate-600">
-                        Descubre actividades, participa y demuestra tu talento.
-                    </p>
-                </header>
-
-                <section className="mb-8 flex flex-wrap gap-3">
-                    <button
-                        onClick={() => setFilter('ALL')}
-                        className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
-                            filter === 'ALL'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white text-slate-700 hover:bg-slate-200'
-                        }`}
-                    >
-                        Todos
-                    </button>
-
-                    <button
-                        onClick={() => setFilter('EVENT')}
-                        className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
-                            filter === 'EVENT'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white text-slate-700 hover:bg-slate-200'
-                        }`}
-                    >
-                        Eventos
-                    </button>
-
-                    <button
-                        onClick={() => setFilter('HACKATHON')}
-                        className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
-                            filter === 'HACKATHON'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white text-slate-700 hover:bg-slate-200'
-                        }`}
-                    >
-                        Hackathons
-                    </button>
-                </section>
-
-                <section>
-                    <div className="mb-5 flex items-center justify-between">
-                        <h2 className="text-xl font-bold text-slate-900">
-                            Actividades disponibles
-                        </h2>
-
-                        <span className="text-sm text-slate-500">
-                            {filteredEvents.length} actividades
-                        </span>
+                {/* Encabezado */}
+                <header className="mb-5">
+                    <div className="mb-2 text-xs text-slate-400">
+                        Comunidad / Concursos
+                        {showMyRegistrations && ' / Mis inscripciones'}
                     </div>
 
-                    {filteredEvents.length > 0 ? (
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-3xl font-bold text-[#102F61]">
+                                {showMyRegistrations
+                                    ? 'Mis inscripciones'
+                                    : 'Concursos'}
+                            </h1>
+
+                            <p className="mt-2 text-xs text-slate-500">
+                                {showMyRegistrations
+                                    ? 'Consulta los concursos en los que estás participando.'
+                                    : 'Explora concursos, encuentra tu equipo y aprende haciendo.'}
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={toggleMyRegistrations}
+                            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-blue-600 transition hover:bg-blue-50"
+                        >
+                            {showMyRegistrations ? (
+                                <>
+                                    <ArrowLeft size={15} />
+                                    Volver a concursos
+                                </>
+                            ) : (
+                                <>
+                                    <Ticket size={15} />
+                                    Mis inscripciones
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </header>
+
+                {/* Banner destacado */}
+                {!showMyRegistrations && featuredEvent && !loading && (
+                    <section className="mb-5">
+                        <FeaturedEvent
+                            event={featuredEvent}
+                            onClick={(eventId: string) =>
+                                navigate(`/events/${eventId}`)
+                            }
+                        />
+                    </section>
+                )}
+
+                {/* Filtros */}
+                <EventFilters
+                    filters={filters}
+                    onChange={setFilters}
+                    totalCount={eventsToShow.length}
+                />
+
+                {/* Resultados */}
+                <section>
+                    {!loading && !errorMessage && (
+                        <EventResultsHeader
+                            totalCount={filteredEvents.length}
+                            openRegistrationsCount={openRegistrationsCount}
+                        />
+                    )}
+
+                    {loading ? (
+                        <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+                            <p className="text-sm text-slate-500">
+                                Cargando concursos...
+                            </p>
+                        </div>
+                    ) : errorMessage ? (
+                        <div className="rounded-xl border border-red-200 bg-white px-6 py-12 text-center">
+                            <p className="text-sm text-red-600">
+                                {errorMessage}
+                            </p>
+
+                            <button
+                                type="button"
+                                onClick={() => window.location.reload()}
+                                className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                            >
+                                Reintentar
+                            </button>
+                        </div>
+                    ) : filteredEvents.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                             {filteredEvents.map((event) => (
                                 <EventCard
                                     key={event.id}
                                     event={event}
-                                    onClick={(eventId) =>
+                                    onClick={(eventId: string) =>
                                         navigate(`/events/${eventId}`)
                                     }
                                 />
                             ))}
                         </div>
                     ) : (
-                        <div className="rounded-xl bg-white p-10 text-center">
-                            <p className="text-slate-600">
-                                No hay actividades disponibles en esta categoría.
+                        <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+                            <h3 className="text-sm font-semibold text-slate-700">
+                                {showMyRegistrations
+                                    ? 'Todavía no tienes inscripciones'
+                                    : 'No encontramos concursos'}
+                            </h3>
+
+                            <p className="mt-2 text-xs text-slate-500">
+                                {showMyRegistrations
+                                    ? 'Cuando te inscribas en un concurso, aparecerá aquí.'
+                                    : 'Prueba modificando la búsqueda o los filtros seleccionados.'}
                             </p>
+
+                            <button
+                                type="button"
+                                onClick={
+                                    showMyRegistrations
+                                        ? toggleMyRegistrations
+                                        : clearFilters
+                                }
+                                className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                            >
+                                {showMyRegistrations
+                                    ? 'Explorar concursos'
+                                    : 'Limpiar filtros'}
+                            </button>
                         </div>
                     )}
                 </section>
+
+                {/* Pie de resultados */}
+                {!loading && !errorMessage && (
+                    <section className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-slate-500">
+                            Mostrando {filteredEvents.length} de {eventsToShow.length}{' '}
+                            {showMyRegistrations ? 'inscripciones' : 'concursos'}
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate('/events/help')}
+                            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-50"
+                        >
+                            <CircleHelp size={15} />
+                            Cómo participar
+                        </button>
+                    </section>
+                )}
+
+                {/* Orientación para encontrar equipo */}
+                {!showMyRegistrations && !loading && (
+                    <section className="mt-5 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <UsersRound
+                                size={19}
+                                className="mt-0.5 shrink-0 text-blue-600"
+                            />
+
+                            <div>
+                                <h3 className="text-sm font-semibold text-slate-800">
+                                    ¿Tienes ganas de participar, pero aún no tienes equipo?
+                                </h3>
+
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Presenta tu idea y conecta con estudiantes de otras especialidades.
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate('/discover')}
+                            className="flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600 transition hover:text-blue-800"
+                        >
+                            Buscar en la comunidad
+                            <ArrowRight size={14} />
+                        </button>
+                    </section>
+                )}
+
             </div>
         </main>
     )
