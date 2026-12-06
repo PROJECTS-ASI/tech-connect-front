@@ -6,6 +6,7 @@ import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
 import { Link } from 'react-router-dom'
 import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
 
 
 interface FeedPost {
@@ -398,6 +399,7 @@ function FeedPage() {
                                         <div>
                                             <p className="text-xs font-semibold text-slate-800">{post.users?.first_name} {post.users?.last_name}</p>
                                             <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
+                                            <FollowButton targetUserId={post.user_id} />
                                         </div>
                                     </div>
 
