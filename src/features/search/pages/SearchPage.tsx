@@ -4,6 +4,7 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { Search, Users, FileText, MessageCircle } from 'lucide-react'
 import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
 import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
 
 function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -116,6 +117,10 @@ function SearchPage() {
                                                 <Link to={`/profile/${user.id}`} className="font-semibold text-slate-800 hover:text-blue-600 transition">
                                                     {fullName}
                                                 </Link>
+                                                <div className="mt-2">
+                                                    <FollowButton targetUserId={user.id} />
+                                                    </div>
+                                                
 
                                                 <p className="text-xs text-slate-500 mt-1">
                                                     {user.academic_cycle || 'Estudiante de TI'}
@@ -190,7 +195,7 @@ function SearchPage() {
                                                     <Link to={`/profile/${post.user_id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition">
                                                         {fullName}
                                                     </Link>
-
+                                                    <FollowButton targetUserId={post.user_id} />
                                                     <p className="text-xs text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
                                                 </div>
                                             </div>

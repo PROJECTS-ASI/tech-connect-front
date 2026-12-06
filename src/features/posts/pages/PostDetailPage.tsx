@@ -6,6 +6,7 @@ import { deletePost, getPostById, updatePost } from '../services/postService'
 import { supabase } from '../../../lib/supabase';
 import { uploadPostImage } from '../services/postImageService';
 import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
 
 function PostDetailPage() {
     const { postId } = useParams();
@@ -198,6 +199,7 @@ function PostDetailPage() {
                                     {new Date(post.created_at).toLocaleString('es-PE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima'})}
                                 </p>
                             </div>
+                            <FollowButton targetUserId={post.user_id} />
                         </div>
 
                         {/* Acciones */}
