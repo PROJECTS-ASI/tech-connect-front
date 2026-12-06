@@ -1,8 +1,9 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Search, Users, FileText, ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react'
+import { Search, Users, FileText, MessageCircle } from 'lucide-react'
 import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
+import ReactionButtons from '../../reactions/components/ReactionButtons'
 
 function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -209,15 +210,7 @@ function SearchPage() {
 
                                             <div className="border-t border-slate-100 pt-3 mt-3">
                                                 <div className="flex items-center gap-5 text-sm text-slate-500">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsUp size={18} />
-                                                        <span>0</span>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsDown size={18} />
-                                                        <span>0</span>
-                                                    </div>
+                                                    <ReactionButtons postId={post.id} postOwnerId={post.user_id} />
 
                                                     <div className="flex items-center gap-1.5">
                                                         <MessageCircle size={18} />

@@ -1,10 +1,11 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate  } from 'react-router-dom'
-import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { deletePost, getPostById, updatePost } from '../services/postService'
 import { supabase } from '../../../lib/supabase';
 import { uploadPostImage } from '../services/postImageService';
+import ReactionButtons from '../../reactions/components/ReactionButtons'
 
 function PostDetailPage() {
     const { postId } = useParams();
@@ -299,15 +300,7 @@ function PostDetailPage() {
                     {/* Interacciones */}
                     <div className="border-t border-slate-100 pt-3 mt-4">
                         <div className="flex items-center gap-5 text-sm text-slate-500">
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsUp size={18} />
-                                <span>0</span>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsDown size={18} />
-                                <span>0</span>
-                            </div>
+                            <ReactionButtons postId={post.id} postOwnerId={post.user_id} />
 
                             <div className="flex items-center gap-1.5">
                                 <MessageCircle size={18} />
