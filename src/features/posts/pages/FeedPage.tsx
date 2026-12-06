@@ -1,10 +1,12 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
 import { Link } from 'react-router-dom'
+import ReactionButtons from '../../reactions/components/ReactionButtons'
+
 
 interface FeedPost {
     id: string
@@ -491,15 +493,7 @@ function FeedPage() {
 
                                 <div className="border-t border-slate-100 pt-3 mt-3">
                                     <div className="flex items-center gap-5 text-sm text-slate-500">
-                                        <div className="flex items-center gap-1.5">
-                                            <ThumbsUp size={18} />
-                                            <span>0</span>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5">
-                                            <ThumbsDown size={18} />
-                                            <span>0</span>
-                                        </div>
+                                       <ReactionButtons postId={post.id} postOwnerId={post.user_id} />
 
                                         <div className="flex items-center gap-1.5">
                                             <MessageCircle size={18} />
