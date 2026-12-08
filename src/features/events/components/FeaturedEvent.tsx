@@ -7,8 +7,23 @@ interface FeaturedEventProps {
     onClick: (eventId: string) => void
 }
 
-function formatDate(date: string) {
-    return new Date(`${date}T00:00:00`).toLocaleDateString('es-PE', {
+function formatDate(date: string | null | undefined) {
+    if (!date) return 'Fecha por confirmar'
+
+    const datePart = date.slice(0, 10)
+    const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+
+    if (!match) return 'Fecha por confirmar'
+
+    const [, year, month, day] = match
+
+    const parsedDate = new Date(
+        Number(year),
+        Number(month) - 1,
+        Number(day)
+    )
+
+    return parsedDate.toLocaleDateString('es-PE', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -26,7 +41,7 @@ function FeaturedEvent({ event, onClick }: FeaturedEventProps) {
 
                 <div className="min-w-0">
                     <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.16em] text-blue-400">
-                        Destacado · Inscripciones abiertas
+                        Destacado · {event.type === 'HACKATHON' ? 'Hackathon' : 'Evento'}
                     </p>
 
                     <h2 className="text-lg font-bold leading-tight sm:text-xl">

@@ -16,11 +16,13 @@ import {
     Globe,
     CheckCircle2,
     Trophy,
+    XCircle,
 } from 'lucide-react'
 
 import type { EventData } from '../types/EventData'
 import { getEventById } from '../services/eventsService'
 import {
+    cancelRegistration,
     getRegisteredEventIds,
     registerForEvent,
 } from '../services/registrationsService'
@@ -60,8 +62,8 @@ function getRegistrationStatus(start: string, end: string) {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
-    const startDate = new Date(`${start}T00:00:00`)
-    const endDate = new Date(`${end}T23:59:59`)
+    const startDate = new Date(`${start.slice(0, 10)}T00:00:00`)
+    const endDate = new Date(`${end.slice(0, 10)}T23:59:59`)
 
     if (today < startDate) return 'UPCOMING'
     if (today <= endDate) return 'OPEN'
@@ -97,6 +99,8 @@ function EventDetailPage() {
     const [participantsCount, setParticipantsCount] = useState(0)
     const [loading, setLoading] = useState(true)
     const [registering, setRegistering] = useState(false)
+    const [cancelling, setCancelling] = useState(false)
+    const [showCancelModal, setShowCancelModal] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
 
     // Carga el concurso y comprueba la inscripción.
@@ -255,6 +259,33 @@ function EventDetailPage() {
             )
         } finally {
             setRegistering(false)
+        }
+    }
+
+    // Cancelar inscripción mediante Supabase.
+    const handleCancelRegistration = async () => {
+        if (!registered || cancelling) return
+
+        try {
+            setCancelling(true)
+            setErrorMessage('')
+
+            await cancelRegistration(event.id)
+
+            setRegistered(false)
+            setParticipantsCount((previous) => Math.max(0, previous - 1))
+            setShowCancelModal(false)
+        } catch (error) {
+            console.error('Error al cancelar la inscripción:', error)
+
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'No fue posible cancelar la inscripción.'
+            )
+            setShowCancelModal(false)
+        } finally {
+            setCancelling(false)
         }
     }
 
@@ -515,6 +546,18 @@ function EventDetailPage() {
                             )}
                         </button>
 
+                        {registered && !isFinished && (
+                            <button
+                                type="button"
+                                onClick={() => setShowCancelModal(true)}
+                                disabled={cancelling}
+                                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
+                            >
+                                <XCircle size={15} />
+                                {cancelling ? 'Cancelando...' : 'Cancelar inscripción'}
+                            </button>
+                        )}
+
                         {errorMessage && (
                             <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-600">
                                 {errorMessage}
@@ -543,6 +586,48 @@ function EventDetailPage() {
                         </div>
                     </aside>
                 </div>
+
+                {showCancelModal && (
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                        onClick={() => !cancelling && setShowCancelModal(false)}
+                    >
+                        <div
+                            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+                                <XCircle size={22} />
+                            </div>
+                            <h3 className="text-center text-lg font-bold text-slate-800">
+                                ¿Cancelar inscripción?
+                            </h3>
+                            <p className="mt-2 text-center text-sm text-slate-500">
+                                Dejarás de estar inscrito en <strong className="text-slate-700">{event.title}</strong>. Podrás volver a inscribirte mientras la convocatoria siga abierta.
+                            </p>
+
+                            <div className="mt-6 flex justify-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCancelModal(false)}
+                                    disabled={cancelling}
+                                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    Volver
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleCancelRegistration}
+                                    disabled={cancelling}
+                                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {cancelling ? 'Cancelando...' : 'Sí, cancelar'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </main>
     )

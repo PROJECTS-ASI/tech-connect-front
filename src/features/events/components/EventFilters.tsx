@@ -1,11 +1,13 @@
 
 import { Search, ChevronDown } from 'lucide-react'
 
+export type EventTypeFilter = 'ALL' | 'EVENT' | 'HACKATHON'
 export type EventStatus = 'ALL' | 'UPCOMING' | 'OPEN' | 'FINISHED'
 export type EventModality = 'ALL' | 'Presencial' | 'Virtual'
 
 export interface EventFiltersState {
     search: string
+    type: EventTypeFilter
     status: EventStatus
     modality: EventModality
     category: string
@@ -39,7 +41,7 @@ function EventFilters({
         <section className="mb-6 rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
 
             {/* Buscador y selectores */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_190px_190px]">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_155px_175px_175px]">
 
                 <div className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 transition focus-within:border-blue-400">
                     <Search size={17} className="shrink-0 text-slate-400" />
@@ -51,6 +53,27 @@ function EventFilters({
                         placeholder="Buscar por nombre o tecnología"
                         aria-label="Buscar concursos"
                         className="w-full bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
+                    />
+                </div>
+
+                {/* Tipo */}
+                <div className="relative">
+                    <select
+                        value={filters.type}
+                        onChange={(e) => updateFilter({
+                            type: e.target.value as EventTypeFilter,
+                        })}
+                        aria-label="Filtrar por tipo"
+                        className="w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-9 text-xs text-slate-700 outline-none transition focus:border-blue-400"
+                    >
+                        <option value="ALL">Todos los tipos</option>
+                        <option value="HACKATHON">Hackathons</option>
+                        <option value="EVENT">Eventos</option>
+                    </select>
+
+                    <ChevronDown
+                        size={14}
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
                     />
                 </div>
 

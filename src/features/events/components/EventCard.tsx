@@ -47,8 +47,8 @@ function getStatus(start: string, end: string) {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
-    const startDate = new Date(`${start}T00:00:00`)
-    const endDate = new Date(`${end}T23:59:59`)
+    const startDate = new Date(`${start.slice(0, 10)}T00:00:00`)
+    const endDate = new Date(`${end.slice(0, 10)}T23:59:59`)
 
     if (today < startDate) return 'UPCOMING'
     if (today <= endDate) return 'OPEN'
@@ -129,8 +129,18 @@ function EventCard({ event, onClick }: EventCardProps) {
             {/* Contenido */}
             <div className="flex flex-1 flex-col p-3">
 
-                {/* Estado de la convocatoria */}
-                <div className="mb-2">
+                {/* Tipo de actividad y estado de la convocatoria */}
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <span
+                        className={`inline-flex rounded px-2 py-1 text-[9px] font-semibold ${
+                            event.type === 'HACKATHON'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'bg-sky-50 text-sky-700'
+                        }`}
+                    >
+                        {event.type === 'HACKATHON' ? 'Hackathon' : 'Evento'}
+                    </span>
+
                     <span
                         className={`inline-flex rounded px-2 py-1 text-[9px] font-medium ${
                             status === 'OPEN'

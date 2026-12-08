@@ -24,8 +24,8 @@ function getRegistrationStatus(start: string, end: string) {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
-    const startDate = new Date(`${start}T00:00:00`)
-    const endDate = new Date(`${end}T23:59:59`)
+    const startDate = new Date(`${start.slice(0, 10)}T00:00:00`)
+    const endDate = new Date(`${end.slice(0, 10)}T23:59:59`)
 
     if (today < startDate) return 'UPCOMING'
     if (today <= endDate) return 'OPEN'
@@ -105,6 +105,7 @@ function EventsPage() {
 
     const [filters, setFilters] = useState<EventFiltersState>({
         search: '',
+        type: 'ALL',
         status: 'ALL',
         modality: 'ALL',
         category: 'Todos',
@@ -195,6 +196,9 @@ function EventsPage() {
                 const matchesSearch =
                     !searchTerm || searchableText.includes(searchTerm)
 
+                const matchesType =
+                    filters.type === 'ALL' || event.type === filters.type
+
                 const matchesStatus =
                     filters.status === 'ALL' ||
                     getRegistrationStatus(
@@ -214,6 +218,7 @@ function EventsPage() {
 
                 return (
                     matchesSearch &&
+                    matchesType &&
                     matchesStatus &&
                     matchesModality &&
                     matchesSelectedCategory
@@ -236,6 +241,7 @@ function EventsPage() {
 
         setFilters({
             search: '',
+            type: 'ALL',
             status: 'ALL',
             modality: 'ALL',
             category: 'Todos',
@@ -245,6 +251,7 @@ function EventsPage() {
     const clearFilters = () => {
         setFilters({
             search: '',
+            type: 'ALL',
             status: 'ALL',
             modality: 'ALL',
             category: 'Todos',
