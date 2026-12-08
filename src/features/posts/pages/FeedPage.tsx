@@ -1,10 +1,13 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
 import { Link } from 'react-router-dom'
+import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
+
 
 interface FeedPost {
     id: string
@@ -396,6 +399,7 @@ function FeedPage() {
                                         <div>
                                             <p className="text-xs font-semibold text-slate-800">{post.users?.first_name} {post.users?.last_name}</p>
                                             <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
+                                            <FollowButton targetUserId={post.user_id} />
                                         </div>
                                     </div>
 
@@ -491,15 +495,7 @@ function FeedPage() {
 
                                 <div className="border-t border-slate-100 pt-3 mt-3">
                                     <div className="flex items-center gap-5 text-sm text-slate-500">
-                                        <div className="flex items-center gap-1.5">
-                                            <ThumbsUp size={18} />
-                                            <span>0</span>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5">
-                                            <ThumbsDown size={18} />
-                                            <span>0</span>
-                                        </div>
+                                       <ReactionButtons postId={post.id} postOwnerId={post.user_id} />
 
                                         <div className="flex items-center gap-1.5">
                                             <MessageCircle size={18} />
