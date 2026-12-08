@@ -1,6 +1,14 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate  } from 'react-router-dom'
+import { ArrowLeft, MessageCircle, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
+import { deletePost, getPostById, updatePost } from '../services/postService'
+import { supabase } from '../../../lib/supabase';
+import { uploadPostImage } from '../services/postImageService';
+import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
+import { followUser, isFollowing, unfollowUser } from '../../follows/services/followService'
+import { EMPTY_REACTION_SUMMARY, getReactionSummary, type ReactionSummary } from '../../reactions/services/reactionService'
 import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { deletePost, getPostById, updatePost } from '../services/postService'
 import { supabase } from '../../../lib/supabase';
@@ -17,6 +25,8 @@ function PostDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [isFollowingAuthor, setIsFollowingAuthor] = useState(false);
+    const [reactionSummary, setReactionSummary] = useState<ReactionSummary>(EMPTY_REACTION_SUMMARY);
     const [currentUserName, setCurrentUserName] = useState('Usuario');
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -53,23 +63,21 @@ function PostDetailPage() {
                 setError('');
 
                 const { data: { user } } = await supabase.auth.getUser();
-                setCurrentUserId(user?.id ?? null);
+                const userId = user?.id ?? null;
+                setCurrentUserId(userId);
 
-                if (user) {
-                    const { data: profile } = await supabase
-                        .from('users')
-                        .select('first_name, last_name')
-                        .eq('id', user.id)
-                        .maybeSingle();
+                const [data, summary] = await Promise.all([
+                    getPostById(postId),
+                    userId ? getReactionSummary(postId, userId) : Promise.resolve(EMPTY_REACTION_SUMMARY),
+                ]);
 
-                    if (profile) {
-                        setCurrentUserName(
-                            `${profile.first_name} ${profile.last_name}`.trim()
-                        );
-                    }
+                if (userId && data.user_id !== userId) {
+                    setIsFollowingAuthor(await isFollowing(data.user_id, userId));
+                } else {
+                    setIsFollowingAuthor(false);
                 }
 
-                const data = await getPostById(postId);
+                setReactionSummary(summary);
                 setPost(data);
             } catch (err) {
                 console.error(err);
@@ -183,6 +191,14 @@ function PostDetailPage() {
     }
 };
 
+    async function handleToggleFollow(targetUserId: string, nextFollowing: boolean) {
+        if (nextFollowing) {
+            await followUser(targetUserId, currentUserId ?? undefined);
+        } else {
+            await unfollowUser(targetUserId, currentUserId ?? undefined);
+        }
+        setIsFollowingAuthor(nextFollowing);
+    };
 // Crear un comentario o una respuesta
 const handleAddComment = (content: string) => {
     try {
@@ -265,17 +281,17 @@ const handleDeleteComment = (commentId: string) => {
                 <article className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
                     <div className="flex items-start justify-between gap-3">
                         {/* Autor */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                             {author?.avatar_url ? (
-                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover"/>
+                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover shrink-0"/>
                             ) : (
-                                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold">
+                                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold shrink-0">
                                     {fullName.charAt(0).toUpperCase()}
                                 </div>
                             )}
 
-                            <div>
-                                <p className="font-semibold text-slate-800">{fullName}</p>
+                            <div className="min-w-0">
+                                <p className="font-semibold text-slate-800 truncate">{fullName}</p>
                                 <p className="text-xs text-slate-500">
                                     {author?.academic_cycle || 'Estudiante de TI'}
                                 </p>
@@ -286,8 +302,8 @@ const handleDeleteComment = (commentId: string) => {
                         </div>
 
                         {/* Acciones */}
-                        {isOwner && (
-                            <div className="flex items-center gap-3 pt-1">
+                        {isOwner ? (
+                            <div className="flex items-center gap-3 pt-1 shrink-0">
                                 <button
                                     onClick={handleStartEdit}
                                     className="text-slate-400 hover:text-indigo-600 transition-colors"
@@ -305,6 +321,13 @@ const handleDeleteComment = (commentId: string) => {
                                     <Trash2 size={17} />
                                 </button>
                             </div>
+                        ) : (
+                            <FollowButton
+                                targetUserId={post.user_id}
+                                currentUserId={currentUserId}
+                                isFollowing={isFollowingAuthor}
+                                onToggle={handleToggleFollow}
+                            />
                         )}
                     </div>
 
@@ -385,6 +408,12 @@ const handleDeleteComment = (commentId: string) => {
                     {/* Interacciones */}
                     <div className="border-t border-slate-100 pt-3 mt-4">
                         <div className="flex items-center gap-5 text-sm text-slate-500">
+                            <ReactionButtons
+                                postId={post.id}
+                                postOwnerId={post.user_id}
+                                currentUserId={currentUserId}
+                                initialSummary={reactionSummary}
+                            />
                             <div className="flex items-center gap-1.5">
                                 <ThumbsUp size={18} />
                                 <span>0</span>
