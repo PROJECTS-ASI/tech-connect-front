@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil } from 'lucide-react'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
@@ -9,7 +9,6 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
-
 
 interface FeedPost {
     id: string

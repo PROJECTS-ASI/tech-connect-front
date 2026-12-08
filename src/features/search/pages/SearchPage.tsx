@@ -8,6 +8,8 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
+import { Search, Users, FileText, ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react'
+import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
 
 function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -275,6 +277,16 @@ function SearchPage() {
                                                         currentUserId={currentUserId}
                                                         initialSummary={reactionsByPost[post.id] ?? EMPTY_REACTION_SUMMARY}
                                                     />
+        
+                                                    <div className="flex items-center gap-1.5">
+                                                        <ThumbsUp size={18} />
+                                                        <span>0</span>
+                                                    </div>
+
+                                                    <div className="flex items-center gap-1.5">
+                                                        <ThumbsDown size={18} />
+                                                        <span>0</span>
+                                                    </div>
 
                                                     <div className="flex items-center gap-1.5">
                                                         <MessageCircle size={18} />

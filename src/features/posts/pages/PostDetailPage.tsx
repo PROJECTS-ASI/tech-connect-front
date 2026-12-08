@@ -9,6 +9,14 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, isFollowing, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionSummary, type ReactionSummary } from '../../reactions/services/reactionService'
+import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
+import { deletePost, getPostById, updatePost } from '../services/postService'
+import { supabase } from '../../../lib/supabase';
+import { uploadPostImage } from '../services/postImageService';
+
+import { useComments } from '../../comments/hooks/useComments';
+import CommentForm from '../../comments/components/CommentForm';
+import CommentList from '../../comments/components/CommentList';
 
 function PostDetailPage() {
     const { postId } = useParams();
@@ -19,6 +27,7 @@ function PostDetailPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [isFollowingAuthor, setIsFollowingAuthor] = useState(false);
     const [reactionSummary, setReactionSummary] = useState<ReactionSummary>(EMPTY_REACTION_SUMMARY);
+    const [currentUserName, setCurrentUserName] = useState('Usuario');
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -33,6 +42,17 @@ function PostDetailPage() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [postToDelete, setPostToDelete] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    const {
+        comments,
+        loading: commentsLoading,
+        error: commentsError,
+        addComment,
+        editComment,
+        removeComment
+    } = useComments(postId ?? '', currentUserId);
+
+    const [commentError, setCommentError] = useState('');
 
     useEffect(() => {
         if (!postId) return;
@@ -179,6 +199,61 @@ function PostDetailPage() {
         }
         setIsFollowingAuthor(nextFollowing);
     };
+// Crear un comentario o una respuesta
+const handleAddComment = (content: string) => {
+    try {
+        setCommentError('');
+        addComment(content);
+    } catch (err) {
+        setCommentError(
+            err instanceof Error
+                ? err.message
+                : 'No se pudo publicar el comentario.'
+        );
+    }
+};
+
+// Responder a un comentario
+const handleReplyComment = (content: string, parentId: string) => {
+    try {
+        setCommentError('');
+        addComment(content, parentId);
+    } catch (err) {
+        setCommentError(
+            err instanceof Error
+                ? err.message
+                : 'No se pudo publicar la respuesta.'
+        );
+    }
+};
+
+// Editar un comentario
+const handleEditComment = (commentId: string, content: string) => {
+    try {
+        setCommentError('');
+        editComment(commentId, content);
+    } catch (err) {
+        setCommentError(
+            err instanceof Error
+                ? err.message
+                : 'No se pudo editar el comentario.'
+        );
+    }
+};
+
+// Eliminar un comentario
+const handleDeleteComment = (commentId: string) => {
+    try {
+        setCommentError('');
+        removeComment(commentId);
+    } catch (err) {
+        setCommentError(
+            err instanceof Error
+                ? err.message
+                : 'No se pudo eliminar el comentario.'
+        );
+    }
+};
 
     if (loading) {
         return <div className="p-7 text-slate-500">Cargando publicación...</div>
@@ -339,14 +414,70 @@ function PostDetailPage() {
                                 currentUserId={currentUserId}
                                 initialSummary={reactionSummary}
                             />
+                            <div className="flex items-center gap-1.5">
+                                <ThumbsUp size={18} />
+                                <span>0</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                                <ThumbsDown size={18} />
+                                <span>0</span>
+                            </div>
 
                             <div className="flex items-center gap-1.5">
                                 <MessageCircle size={18} />
-                                <span>0</span>
+                                <span>{comments.length}</span>
                             </div>
                         </div>
                     </div>
                 </article>
+                
+                {/* Sección de comentarios */}
+                <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 className="mb-4 text-lg font-semibold text-slate-800">
+                        Comentarios ({comments.length})
+                    </h2>
+
+                    {/* Formulario para escribir un comentario */}
+                    {currentUserId ? (
+                        <CommentForm
+                            onSubmit={handleAddComment}
+                            placeholder="Escribe un comentario..."
+                            buttonText="Comentar"
+                        />
+                    ) : (
+                        <p className="text-sm text-slate-500">
+                            Debes iniciar sesión para comentar.
+                        </p>
+                    )}
+
+                    {commentError && (
+                        <p className="mt-3 text-sm text-red-500">
+                            {commentError}
+                        </p>
+                    )}
+
+                    <div className="mt-5 border-t border-slate-100 pt-4">
+                        {commentsLoading ? (
+                            <p className="text-sm text-slate-500">
+                                Cargando comentarios...
+                            </p>
+                        ) : commentsError ? (
+                            <p className="text-sm text-red-500">
+                                {commentsError}
+                            </p>
+                        ) : (
+                            <CommentList
+                                comments={comments}
+                                currentUserId={currentUserId}
+                                currentUserName={currentUserName}
+                                onReply={handleReplyComment}
+                                onEdit={handleEditComment}
+                                onDelete={handleDeleteComment}
+                            />
+                        )}
+                    </div>
+                </section>
 
                 {editSuccess && (
                     <p className="mt-3 text-sm text-green-600">
