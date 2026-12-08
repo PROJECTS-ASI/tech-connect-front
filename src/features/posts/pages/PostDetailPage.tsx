@@ -10,6 +10,10 @@ import FollowButton from '../../follows/components/FollowButton'
 import { followUser, isFollowing, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionSummary, type ReactionSummary } from '../../reactions/services/reactionService'
 
+import { useComments } from '../../comments/hooks/useComments';
+import CommentForm from '../../comments/components/CommentForm';
+import CommentList from '../../comments/components/CommentList';
+
 function PostDetailPage() {
     const { postId } = useParams();
 
@@ -33,6 +37,17 @@ function PostDetailPage() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [postToDelete, setPostToDelete] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    const {
+        comments,
+        loading: commentsLoading,
+        error: commentsError,
+        addComment,
+        editComment,
+        removeComment
+    } = useComments(postId ?? '', post?.user_id ?? null, currentUserId);
+
+    const [commentError, setCommentError] = useState('');
 
     useEffect(() => {
         if (!postId) return;
@@ -178,6 +193,65 @@ function PostDetailPage() {
             await unfollowUser(targetUserId, currentUserId ?? undefined);
         }
         setIsFollowingAuthor(nextFollowing);
+    };
+    // Crear un comentario principal
+    const handleAddComment = async (content: string) => {
+        try {
+            setCommentError('');
+            await addComment(content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar el comentario.'
+            );
+            throw err;
+        }
+    };
+
+    // Responder a un comentario
+    const handleReplyComment = async (content: string, parentId: string) => {
+        try {
+            setCommentError('');
+            await addComment(content, parentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar la respuesta.'
+            );
+            throw err;
+        }
+    };
+
+    // Editar un comentario
+    const handleEditComment = async (commentId: string, content: string) => {
+        try {
+            setCommentError('');
+            await editComment(commentId, content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo editar el comentario.'
+            );
+            throw err;
+        }
+    };
+
+    // Eliminar un comentario
+    const handleDeleteComment = async (commentId: string) => {
+        try {
+            setCommentError('');
+            await removeComment(commentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo eliminar el comentario.'
+            );
+            throw err;
+        }
     };
 
     if (loading) {
@@ -342,11 +416,57 @@ function PostDetailPage() {
 
                             <div className="flex items-center gap-1.5">
                                 <MessageCircle size={18} />
-                                <span>0</span>
+                                <span>{comments.length}</span>
                             </div>
                         </div>
                     </div>
                 </article>
+                
+                {/* Sección de comentarios */}
+                <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 className="mb-4 text-lg font-semibold text-slate-800">
+                        Comentarios ({comments.length})
+                    </h2>
+
+                    {/* Formulario para escribir un comentario */}
+                    {currentUserId ? (
+                        <CommentForm
+                            onSubmit={handleAddComment}
+                            placeholder="Escribe un comentario..."
+                            buttonText="Comentar"
+                        />
+                    ) : (
+                        <p className="text-sm text-slate-500">
+                            Debes iniciar sesión para comentar.
+                        </p>
+                    )}
+
+                    {commentError && (
+                        <p className="mt-3 text-sm text-red-500">
+                            {commentError}
+                        </p>
+                    )}
+
+                    <div className="mt-5 border-t border-slate-100 pt-4">
+                        {commentsLoading ? (
+                            <p className="text-sm text-slate-500">
+                                Cargando comentarios...
+                            </p>
+                        ) : commentsError ? (
+                            <p className="text-sm text-red-500">
+                                {commentsError}
+                            </p>
+                        ) : (
+                            <CommentList
+                                comments={comments}
+                                currentUserId={currentUserId}
+                                onReply={handleReplyComment}
+                                onEdit={handleEditComment}
+                                onDelete={handleDeleteComment}
+                            />
+                        )}
+                    </div>
+                </section>
 
                 {editSuccess && (
                     <p className="mt-3 text-sm text-green-600">
