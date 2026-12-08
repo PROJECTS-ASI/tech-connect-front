@@ -11,20 +11,37 @@ import {
     Terminal,
 } from 'lucide-react'
 
-import type { EventData } from '../data/eventsData'
+import type { EventData } from '../types/EventData'
 
 interface EventCardProps {
     event: EventData
     onClick: (eventId: string) => void
 }
 
+
 function formatDate(date: string) {
-    return new Date(`${date}T00:00:00`).toLocaleDateString('es-PE', {
+    if (!date) return 'Fecha por confirmar'
+
+    const datePart = date.slice(0, 10)
+    const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+
+    if (!match) return 'Fecha por confirmar'
+
+    const [, year, month, day] = match
+
+    const parsedDate = new Date(
+        Number(year),
+        Number(month) - 1,
+        Number(day)
+    )
+
+    return parsedDate.toLocaleDateString('es-PE', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
     })
 }
+
 
 function getStatus(start: string, end: string) {
     const today = new Date()

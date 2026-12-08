@@ -1,8 +1,6 @@
 
 import { supabase } from '../../../lib/supabase'
 
-const REGISTRATIONS_KEY = 'tech-connect-event-registrations'
-
 // Obtener el usuario autenticado
 export async function getCurrentUserId(): Promise<string> {
     const { data, error } = await supabase.auth.getUser()
@@ -16,52 +14,67 @@ export async function getCurrentUserId(): Promise<string> {
     return data.user.id
 }
 
-// Obtener las inscripciones guardadas localmente
-export function getRegisteredEventIds(): string[] {
-    try {
-        const stored = localStorage.getItem(REGISTRATIONS_KEY)
+// Obtener los IDs de eventos en los que está inscrito el usuario
+export async function getRegisteredEventIds(): Promise<string[]> {
+    const userId = await getCurrentUserId()
 
-        return stored ? JSON.parse(stored) as string[] : []
-    } catch {
-        return []
-    }
+    const { data, error } = await supabase
+        .from('event_registrations')
+        .select('post_id')
+        .eq('user_id', userId)
+
+    if (error) throw error
+
+    return data.map((registration) => registration.post_id)
 }
 
 // Comprobar si el usuario está inscrito
-export function isRegisteredForEvent(eventId: string): boolean {
-    return getRegisteredEventIds().includes(eventId)
+export async function isRegisteredForEvent(
+    eventId: string
+): Promise<boolean> {
+    const userId = await getCurrentUserId()
+
+    const { data, error } = await supabase
+        .from('event_registrations')
+        .select('id')
+        .eq('post_id', eventId)
+        .eq('user_id', userId)
+        .maybeSingle()
+
+    if (error) throw error
+
+    return data !== null
 }
 
-// Inscribir al usuario en un concurso
+// Inscribir al usuario en un evento
 export async function registerForEvent(eventId: string): Promise<void> {
     const userId = await getCurrentUserId()
 
-    const registrations = getRegisteredEventIds()
+    const { error } = await supabase
+        .from('event_registrations')
+        .insert({
+            post_id: eventId,
+            user_id: userId
+        })
 
-    if (registrations.includes(eventId)) {
-        throw new Error('Ya estás inscrito en este concurso.')
+    if (error) {
+        if (error.code === '23505') {
+            throw new Error('Ya estás inscrito en este evento.')
+        }
+
+        throw error
     }
-
-    registrations.push(eventId)
-
-    localStorage.setItem(
-        REGISTRATIONS_KEY,
-        JSON.stringify(registrations)
-    )
-
-    console.log('Inscripción registrada para el usuario:', userId)
 }
 
 // Cancelar una inscripción
-export function cancelRegistration(eventId: string): void {
-    const registrations = getRegisteredEventIds()
+export async function cancelRegistration(eventId: string): Promise<void> {
+    const userId = await getCurrentUserId()
 
-    const updatedRegistrations = registrations.filter(
-        (id) => id !== eventId
-    )
+    const { error } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('post_id', eventId)
+        .eq('user_id', userId)
 
-    localStorage.setItem(
-        REGISTRATIONS_KEY,
-        JSON.stringify(updatedRegistrations)
-    )
+    if (error) throw error
 }

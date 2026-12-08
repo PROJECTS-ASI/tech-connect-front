@@ -18,25 +18,43 @@ import {
     Trophy,
 } from 'lucide-react'
 
-import type { EventData } from '../data/eventsData'
+import type { EventData } from '../types/EventData'
 import { getEventById } from '../services/eventsService'
 import {
     getRegisteredEventIds,
     registerForEvent,
 } from '../services/registrationsService'
 
+
 function formatDate(
     date: string | null | undefined,
     month: 'long' | 'short' = 'long'
-) {
+): string {
     if (!date) return 'Fecha por confirmar'
 
-    return new Date(`${date}T00:00:00`).toLocaleDateString('es-PE', {
+    // Extraemos únicamente YYYY-MM-DD, tanto de fechas simples
+    // como de timestamps provenientes de Supabase.
+    const datePart = date.slice(0, 10)
+
+    const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+
+    if (!match) return 'Fecha por confirmar'
+
+    const [, year, monthNumber, day] = match
+
+    const parsedDate = new Date(
+        Number(year),
+        Number(monthNumber) - 1,
+        Number(day)
+    )
+
+    return parsedDate.toLocaleDateString('es-PE', {
         day: 'numeric',
         month,
         year: 'numeric',
     })
 }
+
 
 function getRegistrationStatus(start: string, end: string) {
     const today = new Date()
@@ -96,6 +114,7 @@ function EventDetailPage() {
                 setLoading(true)
                 setErrorMessage('')
 
+                // Primero cargamos la información del concurso.
                 const eventData = await getEventById(id)
 
                 if (!isMounted) return
@@ -105,20 +124,31 @@ function EventDetailPage() {
                     return
                 }
 
-                const registeredIds = getRegisteredEventIds()
-                const isSaved = registeredIds.includes(eventData.id)
+                // La consulta de inscripciones es independiente.
+                // Si falla, el detalle del concurso seguirá mostrándose.
+                let isSaved = false
+
+                try {
+                    const registeredIds = await getRegisteredEventIds()
+                    isSaved = registeredIds.includes(eventData.id)
+                } catch (registrationError) {
+                    console.info(
+                        'No se pudo consultar la inscripción del usuario:',
+                        registrationError
+                    )
+                }
+
+                if (!isMounted) return
 
                 setEvent(eventData)
                 setRegistered(eventData.isRegistered || isSaved)
 
-                setParticipantsCount(
-                    eventData.participantsCount +
-                    (isSaved && !eventData.isRegistered ? 1 : 0)
-                )
+                setParticipantsCount(eventData.participantsCount)
             } catch (error) {
                 console.error('Error al cargar el concurso:', error)
 
                 if (isMounted) {
+                    setEvent(null)
                     setErrorMessage(
                         'No fue posible cargar la información del concurso.'
                     )
@@ -147,7 +177,7 @@ function EventDetailPage() {
         )
     }
 
-    if (errorMessage) {
+    if (errorMessage && !event) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-slate-100 px-6">
                 <div className="text-center">
@@ -203,6 +233,7 @@ function EventDetailPage() {
     const isUpcoming = status === 'UPCOMING'
     const isFinished = status === 'FINISHED'
 
+    // Inscripción mediante Supabase.
     const handleRegistration = async () => {
         if (registered || !isOpen || registering) return
 
@@ -292,11 +323,13 @@ function EventDetailPage() {
                         </div>
                     </div>
 
-                    <span className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold ${
-                        event.visibility === 'EXTERNO'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-emerald-100 text-emerald-800'
-                    }`}>
+                    <span
+                        className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold ${
+                            event.visibility === 'EXTERNO'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                    >
                         {visibilityLabel}
                     </span>
                 </section>
@@ -490,12 +523,12 @@ function EventDetailPage() {
 
                         <p className="mt-4 text-xs leading-5 text-slate-500">
                             {registered
-                                ? 'Ya formas parte de esta convocatoria. Tu inscripción está registrada en esta demostración.'
+                                ? 'Ya formas parte de esta convocatoria. Tu inscripción está registrada.'
                                 : isUpcoming
                                     ? 'Las inscripciones todavía no han comenzado.'
                                     : isFinished
                                         ? 'El periodo de inscripción de esta actividad ha finalizado.'
-                                        : 'Consulta la información de esta actividad antes de inscribirte. Los datos son demostrativos.'}
+                                        : 'Consulta la información de esta actividad antes de inscribirte.'}
                         </p>
 
                         <div className="mt-5 border-t border-slate-100 pt-4">

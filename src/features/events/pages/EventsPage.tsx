@@ -9,7 +9,7 @@ import {
     ArrowLeft,
 } from 'lucide-react'
 
-import type { EventData } from '../data/eventsData'
+import type { EventData } from '../types/EventData'
 import { getEvents } from '../services/eventsService'
 import { getRegisteredEventIds } from '../services/registrationsService'
 
@@ -110,7 +110,7 @@ function EventsPage() {
         category: 'Todos',
     })
 
-    // Carga los concursos desde el servicio.
+    // Carga los eventos y las inscripciones desde Supabase.
     useEffect(() => {
         let isMounted = true
 
@@ -119,8 +119,22 @@ function EventsPage() {
                 setLoading(true)
                 setErrorMessage('')
 
+                // Primero cargamos el catálogo.
                 const data = await getEvents()
-                const registeredIds = getRegisteredEventIds()
+
+                // Después consultamos las inscripciones del usuario.
+                // Si no hay sesión o falla esta consulta, el catálogo
+                // seguirá disponible, pero sin marcar inscripciones.
+                let registeredIds: string[] = []
+
+                try {
+                    registeredIds = await getRegisteredEventIds()
+                } catch (registrationError) {
+                    console.warn(
+                        'No se pudieron cargar las inscripciones:',
+                        registrationError
+                    )
+                }
 
                 if (!isMounted) return
 
@@ -132,7 +146,7 @@ function EventsPage() {
 
                 setEvents(eventsWithRegistrations)
             } catch (error) {
-                console.error('Error al cargar concursos:', error)
+                console.error('Error al cargar eventos:', error)
 
                 if (isMounted) {
                     setErrorMessage(

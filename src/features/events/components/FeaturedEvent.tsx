@@ -1,6 +1,6 @@
 
 import { Trophy, ArrowRight } from 'lucide-react'
-import type { EventData } from '../data/eventsData'
+import type { EventData } from '../types/EventData'
 
 interface FeaturedEventProps {
     event: EventData
