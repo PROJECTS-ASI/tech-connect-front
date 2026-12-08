@@ -1,29 +1,23 @@
-
-import type { Comment } from '../../../types/CommentModel';
-import CommentItem from './CommentItem';
+import type { CommentWithAuthor } from '../services/commentService'
+import CommentItem from './CommentItem'
 
 interface CommentListProps {
-    comments: Comment[];
-    currentUserId: string | null;
-    currentUserName: string;
-    onReply: (content: string, parentId: string) => void;
-    onEdit: (commentId: string, content: string) => void;
-    onDelete: (commentId: string) => void;
+    comments: CommentWithAuthor[]
+    currentUserId: string | null
+    onReply: (content: string, parentId: string) => Promise<void>
+    onEdit: (commentId: string, content: string) => Promise<void>
+    onDelete: (commentId: string) => Promise<void>
 }
 
 export default function CommentList({
     comments,
     currentUserId,
-    currentUserName,
     onReply,
     onEdit,
-    onDelete
+    onDelete,
 }: CommentListProps) {
-
     // Mostrar únicamente los comentarios principales
-    const mainComments = comments.filter(
-        comment => comment.parent_id === null
-    );
+    const mainComments = comments.filter((comment) => comment.parent_id === null)
 
     if (mainComments.length === 0) {
         return (
@@ -36,23 +30,22 @@ export default function CommentList({
                     ¡Sé el primero en comentar esta publicación!
                 </p>
             </div>
-        );
+        )
     }
 
     return (
         <div className="space-y-4">
-            {mainComments.map(comment => (
+            {mainComments.map((comment) => (
                 <CommentItem
                     key={comment.id}
                     comment={comment}
                     comments={comments}
                     currentUserId={currentUserId}
-                    currentUserName={currentUserName}
                     onReply={onReply}
                     onEdit={onEdit}
                     onDelete={onDelete}
                 />
             ))}
         </div>
-    );
+    )
 }

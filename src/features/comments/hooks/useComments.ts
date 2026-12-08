@@ -1,80 +1,108 @@
-
-import { useCallback, useEffect, useState } from 'react';
-import type { Comment } from '../../../types/CommentModel';
-
+import { useCallback, useEffect, useState } from 'react'
 import {
-    getCommentsByPost,
     createComment,
+    deleteComment,
+    getCommentsByPost,
     updateComment,
-    deleteComment
-} from '../services/commentService';
+    type CommentWithAuthor,
+} from '../services/commentService'
 
-export function useComments(postId: string, userId: string | null) {
-    const [comments, setComments] = useState<Comment[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+export function useComments(
+    postId: string,
+    postOwnerId: string | null,
+    currentUserId: string | null
+) {
+    const [comments, setComments] = useState<CommentWithAuthor[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
 
-    // Cargar comentarios de la publicación
-    const loadComments = useCallback(() => {
-        try {
-            setError('');
-            const data = getCommentsByPost(postId);
-            setComments(data);
-        } catch (err) {
-            console.error('Error al cargar comentarios:', err);
-            setError('No se pudieron cargar los comentarios.');
-        } finally {
-            setLoading(false);
+    const loadComments = useCallback(async () => {
+        if (!postId) {
+            setComments([])
+            setLoading(false)
+            return
         }
-    }, [postId]);
+
+        try {
+            setError('')
+            const data = await getCommentsByPost(postId)
+            setComments(data)
+        } catch (err) {
+            console.error('Error al cargar comentarios:', err)
+            setError('No se pudieron cargar los comentarios.')
+        } finally {
+            setLoading(false)
+        }
+    }, [postId])
 
     useEffect(() => {
-        setLoading(true);
-        loadComments();
-    }, [loadComments]);
+        setLoading(true)
+        loadComments()
+    }, [loadComments])
 
-    // Crear un comentario o una respuesta
-    const addComment = (content: string, parentId: string | null = null) => {
-        if (!userId) {
-            throw new Error('Debes iniciar sesión para comentar.');
+    const addComment = async (content: string, parentId: string | null = null) => {
+        if (!currentUserId) {
+            throw new Error('Debes iniciar sesión para comentar.')
         }
 
-        const newComment = createComment(
+        const parentComment = parentId
+            ? comments.find((item) => item.id === parentId) ?? null
+            : null
+
+        const newComment = await createComment({
             postId,
-            userId,
+            postOwnerId,
             content,
-            parentId
-        );
+            parentId,
+            parentOwnerId: parentComment?.user_id ?? null,
+            currentUserId,
+        })
 
-        loadComments();
-        return newComment;
-    };
+        setComments((prev) => [...prev, newComment])
+        return newComment
+    }
 
-    // Editar un comentario
-    const editComment = (commentId: string, content: string) => {
-        if (!userId) {
-            throw new Error('Debes iniciar sesión para editar.');
+    const editComment = async (commentId: string, content: string) => {
+        if (!currentUserId) {
+            throw new Error('Debes iniciar sesión para editar.')
         }
 
-        const updatedComment = updateComment(
-            commentId,
-            userId,
-            content
-        );
+        const updatedComment = await updateComment(commentId, content)
+        setComments((prev) =>
+            prev.map((item) => (item.id === commentId ? updatedComment : item))
+        )
+        return updatedComment
+    }
 
-        loadComments();
-        return updatedComment;
-    };
-
-    // Eliminar un comentario
-    const removeComment = (commentId: string) => {
-        if (!userId) {
-            throw new Error('Debes iniciar sesión para eliminar.');
+    const removeComment = async (commentId: string) => {
+        if (!currentUserId) {
+            throw new Error('Debes iniciar sesión para eliminar.')
         }
 
-        deleteComment(commentId, userId);
-        loadComments();
-    };
+        await deleteComment(commentId)
+
+        // Reflejar en estado local el borrado en cascada de respuestas descendientes
+        setComments((prev) => {
+            const idsToDelete = new Set<string>([commentId])
+            let foundNewReplies = true
+
+            while (foundNewReplies) {
+                foundNewReplies = false
+                for (const item of prev) {
+                    if (
+                        item.parent_id &&
+                        idsToDelete.has(item.parent_id) &&
+                        !idsToDelete.has(item.id)
+                    ) {
+                        idsToDelete.add(item.id)
+                        foundNewReplies = true
+                    }
+                }
+            }
+
+            return prev.filter((item) => !idsToDelete.has(item.id))
+        })
+    }
 
     return {
         comments,
@@ -83,6 +111,6 @@ export function useComments(postId: string, userId: string | null) {
         loadComments,
         addComment,
         editComment,
-        removeComment
-    };
+        removeComment,
+    }
 }

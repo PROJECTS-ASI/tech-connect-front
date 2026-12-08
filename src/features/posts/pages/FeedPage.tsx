@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, ThumbsUp, ThumbsDown } from 'lucide-react'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
@@ -9,6 +9,7 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
+import { getCommentCountsByPostIds } from '../../comments/services/commentService'
 
 interface FeedPost {
     id: string
@@ -39,6 +40,7 @@ function FeedPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
     const [reactionsByPost, setReactionsByPost] = useState<Record<string, ReactionSummary>>({});
+    const [commentCountsByPost, setCommentCountsByPost] = useState<Record<string, number>>({});
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -79,13 +81,15 @@ function FeedPage() {
                 };
 
                 const loadedPosts = (postsResponse.data ?? []) as unknown as FeedPost[];
-                const reactionsMap = await getReactionsSummaryByPostIds(
-                    loadedPosts.map((post) => post.id),
-                    user.id
-                );
+                const postIds = loadedPosts.map((post) => post.id);
+                const [reactionsMap, commentCountsMap] = await Promise.all([
+                    getReactionsSummaryByPostIds(postIds, user.id),
+                    getCommentCountsByPostIds(postIds),
+                ]);
 
                 setFollowingIds(myFollowingIds);
                 setReactionsByPost(reactionsMap);
+                setCommentCountsByPost(commentCountsMap);
                 setPosts(loadedPosts);
             } catch (error) {
                 console.error('Error al cargar el feed:', error)
@@ -124,12 +128,14 @@ function FeedPage() {
             if (error) throw error;
 
             const loadedPosts = (data ?? []) as unknown as FeedPost[];
-            const reactionsMap = await getReactionsSummaryByPostIds(
-                loadedPosts.map((post) => post.id),
-                currentUserId
-            );
+            const postIds = loadedPosts.map((post) => post.id);
+            const [reactionsMap, commentCountsMap] = await Promise.all([
+                getReactionsSummaryByPostIds(postIds, currentUserId),
+                getCommentCountsByPostIds(postIds),
+            ]);
 
             setReactionsByPost(reactionsMap);
+            setCommentCountsByPost(commentCountsMap);
             setPosts(loadedPosts);
         } catch (error) {
             console.error('Error al crear publicación:', error);
@@ -547,10 +553,14 @@ function FeedPage() {
                                             initialSummary={reactionsByPost[post.id] ?? EMPTY_REACTION_SUMMARY}
                                         />
 
-                                        <div className="flex items-center gap-1.5">
+                                        <Link
+                                            to={`/posts/${post.id}`}
+                                            className="flex items-center gap-1.5 hover:text-blue-600 transition-colors"
+                                            title="Ver comentarios"
+                                        >
                                             <MessageCircle size={18} />
-                                            <span>0</span>
-                                        </div>
+                                            <span>{commentCountsByPost[post.id] ?? 0}</span>
+                                        </Link>
                                     </div>
                                 </div>
 

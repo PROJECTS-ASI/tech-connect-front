@@ -1,154 +1,158 @@
+import { supabase } from '../../../lib/supabase'
+import type { Comment } from '../../../types/CommentModel'
+import { createNotification } from '../../notifications/services/notificationService'
 
-import type { Comment } from '../../../types/CommentModel';
+export interface CommentAuthor {
+    id: string
+    first_name: string
+    last_name: string
+    avatar_url: string | null
+}
 
-const STORAGE_KEY = 'tech_connect_comments';
+export interface CommentWithAuthor extends Comment {
+    users: CommentAuthor | CommentAuthor[] | null
+}
 
-// Obtener todos los comentarios guardados
-function getAllComments(): Comment[] {
-    const storedComments = localStorage.getItem(STORAGE_KEY);
+interface CreateCommentParams {
+    postId: string
+    postOwnerId?: string | null
+    content: string
+    parentId?: string | null
+    parentOwnerId?: string | null
+    currentUserId?: string | null
+}
 
-    if (!storedComments) return [];
+const COMMENT_SELECT = 'id, post_id, user_id, parent_id, content, created_at, updated_at, users(id, first_name, last_name, avatar_url)';
 
-    try {
-        return JSON.parse(storedComments) as Comment[];
-    } catch {
-        console.error('No se pudieron leer los comentarios guardados.');
-        return [];
+async function resolveCurrentUserId(currentUserId?: string | null): Promise<string> {
+    if (currentUserId) return currentUserId
+
+    const { data: { user }, error } = await supabase.auth.getUser()
+    if (error || !user) {
+        throw new Error('Debes iniciar sesión para realizar esta acción.')
     }
+    return user.id
 }
 
-// Guardar los comentarios en localStorage
-function saveComments(comments: Comment[]): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(comments));
+// Consultar comentarios de una publicación (con datos del autor)
+export async function getCommentsByPost(postId: string): Promise<CommentWithAuthor[]> {
+    const { data, error } = await supabase
+        .from('comments')
+        .select(COMMENT_SELECT)
+        .eq('post_id', postId)
+        .order('created_at', { ascending: true })
+
+    if (error) throw error
+    return (data ?? []) as unknown as CommentWithAuthor[]
 }
 
-// Consultar comentarios de una publicación
-export function getCommentsByPost(postId: string): Comment[] {
-    return getAllComments()
-        .filter(comment => comment.post_id === postId)
-        .sort((a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-        );
+// Obtener en una sola consulta la cantidad de comentarios por publicación (evita N+1)
+export async function getCommentCountsByPostIds(postIds: string[]): Promise<Record<string, number>> {
+    if (postIds.length === 0) return {}
+
+    const { data, error } = await supabase
+        .from('comments')
+        .select('post_id')
+        .in('post_id', postIds)
+
+    if (error) throw error
+
+    const counts: Record<string, number> = {}
+    for (const id of postIds) {
+        counts[id] = 0
+    }
+
+    for (const row of data ?? []) {
+        counts[row.post_id] = (counts[row.post_id] ?? 0) + 1
+    }
+
+    return counts
 }
 
-// Crear un comentario o una respuesta
-export function createComment(
-    postId: string,
-    userId: string,
-    content: string,
-    parentId: string | null = null
-): Comment {
-    const trimmedContent = content.trim();
-
+// Crear un comentario principal o una respuesta
+export async function createComment({
+    postId,
+    postOwnerId = null,
+    content,
+    parentId = null,
+    parentOwnerId = null,
+    currentUserId = null,
+}: CreateCommentParams): Promise<CommentWithAuthor> {
+    const trimmedContent = content.trim()
     if (!trimmedContent) {
-        throw new Error('El comentario no puede estar vacío.');
+        throw new Error('El comentario no puede estar vacío.')
     }
 
-    const comments = getAllComments();
+    const userId = await resolveCurrentUserId(currentUserId)
 
-    const newComment: Comment = {
-        id: crypto.randomUUID(),
-        post_id: postId,
-        user_id: userId,
-        parent_id: parentId,
-        content: trimmedContent,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-    };
+    const { data, error } = await supabase
+        .from('comments')
+        .insert({
+            post_id: postId,
+            user_id: userId,
+            parent_id: parentId,
+            content: trimmedContent,
+        })
+        .select(COMMENT_SELECT)
+        .single()
 
-    comments.push(newComment);
-    saveComments(comments);
+    if (error) throw error
 
-    return newComment;
+    const created = data as unknown as CommentWithAuthor
+
+    // La acción ya se guardó: si la notificación falla, no bloquea el comentario
+    try {
+        if (parentId) {
+            if (parentOwnerId && parentOwnerId !== userId) {
+                await createNotification({
+                    recipientId: parentOwnerId,
+                    type: 'REPLY',
+                    postId,
+                    commentId: created.id,
+                })
+            }
+        } else if (postOwnerId && postOwnerId !== userId) {
+            await createNotification({
+                recipientId: postOwnerId,
+                type: 'COMMENT',
+                postId,
+                commentId: created.id,
+            })
+        }
+    } catch (notifError) {
+        console.error('No se pudo crear la notificación del comentario:', notifError)
+    }
+
+    return created
 }
 
 // Editar un comentario propio
-export function updateComment(
-    commentId: string,
-    userId: string,
-    content: string
-): Comment {
-    const trimmedContent = content.trim();
-
+export async function updateComment(commentId: string, content: string): Promise<CommentWithAuthor> {
+    const trimmedContent = content.trim()
     if (!trimmedContent) {
-        throw new Error('El comentario no puede estar vacío.');
+        throw new Error('El comentario no puede estar vacío.')
     }
 
-    const comments = getAllComments();
+    const { data, error } = await supabase
+        .from('comments')
+        .update({
+            content: trimmedContent,
+            updated_at: new Date().toISOString(),
+        })
+        .eq('id', commentId)
+        .select(COMMENT_SELECT)
+        .single()
 
-    const index = comments.findIndex(
-        comment => comment.id === commentId
-    );
-
-    if (index === -1) {
-        throw new Error('Comentario no encontrado.');
-    }
-
-    if (comments[index].user_id !== userId) {
-        throw new Error('No puedes editar este comentario.');
-    }
-
-    comments[index] = {
-        ...comments[index],
-        content: trimmedContent,
-        updated_at: new Date().toISOString()
-    };
-
-    saveComments(comments);
-
-    return comments[index];
+    if (error) throw error
+    return data as unknown as CommentWithAuthor
 }
 
-// Eliminar un comentario propio y sus respuestas
-export function deleteComment(
-    commentId: string,
-    userId: string
-): void {
-    const comments = getAllComments();
+// Eliminar un comentario propio (PostgreSQL elimina respuestas descendientes con ON DELETE CASCADE)
+export async function deleteComment(commentId: string): Promise<void> {
+    const { error } = await supabase
+        .from('comments')
+        .delete()
+        .eq('id', commentId)
 
-    const comment = comments.find(
-        item => item.id === commentId
-    );
-
-    if (!comment) {
-        throw new Error('Comentario no encontrado.');
-    }
-
-    if (comment.user_id !== userId) {
-        throw new Error('No puedes eliminar este comentario.');
-    }
-
-    // Identificar el comentario y todas sus respuestas descendientes
-    const idsToDelete = new Set<string>([commentId]);
-
-    let foundNewReplies = true;
-
-    while (foundNewReplies) {
-        foundNewReplies = false;
-
-        comments.forEach(item => {
-            if (
-                item.parent_id &&
-                idsToDelete.has(item.parent_id) &&
-                !idsToDelete.has(item.id)
-            ) {
-                idsToDelete.add(item.id);
-                foundNewReplies = true;
-            }
-        });
-    }
-
-    const remainingComments = comments.filter(
-        item => !idsToDelete.has(item.id)
-    );
-
-    saveComments(remainingComments);
-}
-
-// Obtener la cantidad de comentarios de una publicación
-export function getCommentCountByPost(postId: string): number {
-    return getAllComments().filter(
-        comment => comment.post_id === postId
-    ).length;
+    if (error) throw error
 }

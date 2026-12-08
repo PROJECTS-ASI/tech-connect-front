@@ -8,8 +8,7 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
-import { Search, Users, FileText, ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react'
-import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
+import { getCommentCountsByPostIds } from '../../comments/services/commentService'
 
 function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -20,6 +19,7 @@ function SearchPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
     const [reactionsByPost, setReactionsByPost] = useState<Record<string, ReactionSummary>>({});
+    const [commentCountsByPost, setCommentCountsByPost] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
@@ -29,6 +29,7 @@ function SearchPage() {
                 setUsers([]);
                 setPosts([]);
                 setReactionsByPost({});
+                setCommentCountsByPost({});
                 return;
             };
 
@@ -45,16 +46,16 @@ function SearchPage() {
                 const userId = user?.id ?? null;
                 setCurrentUserId(userId);
 
-                const [myFollowingIds, reactionsMap] = await Promise.all([
+                const postIds = postResults.map((post) => post.id);
+                const [myFollowingIds, reactionsMap, commentCountsMap] = await Promise.all([
                     userId ? getMyFollowingIds(userId) : Promise.resolve(new Set<string>()),
-                    getReactionsSummaryByPostIds(
-                        postResults.map((post) => post.id),
-                        userId
-                    ),
+                    getReactionsSummaryByPostIds(postIds, userId),
+                    getCommentCountsByPostIds(postIds),
                 ]);
 
                 setFollowingIds(myFollowingIds);
                 setReactionsByPost(reactionsMap);
+                setCommentCountsByPost(commentCountsMap);
                 setUsers(userResults);
                 setPosts(postResults);
             } catch (error) {
@@ -277,21 +278,15 @@ function SearchPage() {
                                                         currentUserId={currentUserId}
                                                         initialSummary={reactionsByPost[post.id] ?? EMPTY_REACTION_SUMMARY}
                                                     />
-        
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsUp size={18} />
-                                                        <span>0</span>
-                                                    </div>
 
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsDown size={18} />
-                                                        <span>0</span>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1.5">
+                                                    <Link
+                                                        to={`/posts/${post.id}`}
+                                                        className="flex items-center gap-1.5 hover:text-blue-600 transition-colors"
+                                                        title="Ver comentarios"
+                                                    >
                                                         <MessageCircle size={18} />
-                                                        <span>0</span>
-                                                    </div>
+                                                        <span>{commentCountsByPost[post.id] ?? 0}</span>
+                                                    </Link>
                                                 </div>
                                             </div>
 

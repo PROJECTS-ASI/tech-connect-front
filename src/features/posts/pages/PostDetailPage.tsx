@@ -9,10 +9,6 @@ import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
 import { followUser, isFollowing, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionSummary, type ReactionSummary } from '../../reactions/services/reactionService'
-import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
-import { deletePost, getPostById, updatePost } from '../services/postService'
-import { supabase } from '../../../lib/supabase';
-import { uploadPostImage } from '../services/postImageService';
 
 import { useComments } from '../../comments/hooks/useComments';
 import CommentForm from '../../comments/components/CommentForm';
@@ -27,7 +23,6 @@ function PostDetailPage() {
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const [isFollowingAuthor, setIsFollowingAuthor] = useState(false);
     const [reactionSummary, setReactionSummary] = useState<ReactionSummary>(EMPTY_REACTION_SUMMARY);
-    const [currentUserName, setCurrentUserName] = useState('Usuario');
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -50,7 +45,7 @@ function PostDetailPage() {
         addComment,
         editComment,
         removeComment
-    } = useComments(postId ?? '', currentUserId);
+    } = useComments(postId ?? '', post?.user_id ?? null, currentUserId);
 
     const [commentError, setCommentError] = useState('');
 
@@ -199,61 +194,65 @@ function PostDetailPage() {
         }
         setIsFollowingAuthor(nextFollowing);
     };
-// Crear un comentario o una respuesta
-const handleAddComment = (content: string) => {
-    try {
-        setCommentError('');
-        addComment(content);
-    } catch (err) {
-        setCommentError(
-            err instanceof Error
-                ? err.message
-                : 'No se pudo publicar el comentario.'
-        );
-    }
-};
+    // Crear un comentario principal
+    const handleAddComment = async (content: string) => {
+        try {
+            setCommentError('');
+            await addComment(content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar el comentario.'
+            );
+            throw err;
+        }
+    };
 
-// Responder a un comentario
-const handleReplyComment = (content: string, parentId: string) => {
-    try {
-        setCommentError('');
-        addComment(content, parentId);
-    } catch (err) {
-        setCommentError(
-            err instanceof Error
-                ? err.message
-                : 'No se pudo publicar la respuesta.'
-        );
-    }
-};
+    // Responder a un comentario
+    const handleReplyComment = async (content: string, parentId: string) => {
+        try {
+            setCommentError('');
+            await addComment(content, parentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar la respuesta.'
+            );
+            throw err;
+        }
+    };
 
-// Editar un comentario
-const handleEditComment = (commentId: string, content: string) => {
-    try {
-        setCommentError('');
-        editComment(commentId, content);
-    } catch (err) {
-        setCommentError(
-            err instanceof Error
-                ? err.message
-                : 'No se pudo editar el comentario.'
-        );
-    }
-};
+    // Editar un comentario
+    const handleEditComment = async (commentId: string, content: string) => {
+        try {
+            setCommentError('');
+            await editComment(commentId, content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo editar el comentario.'
+            );
+            throw err;
+        }
+    };
 
-// Eliminar un comentario
-const handleDeleteComment = (commentId: string) => {
-    try {
-        setCommentError('');
-        removeComment(commentId);
-    } catch (err) {
-        setCommentError(
-            err instanceof Error
-                ? err.message
-                : 'No se pudo eliminar el comentario.'
-        );
-    }
-};
+    // Eliminar un comentario
+    const handleDeleteComment = async (commentId: string) => {
+        try {
+            setCommentError('');
+            await removeComment(commentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo eliminar el comentario.'
+            );
+            throw err;
+        }
+    };
 
     if (loading) {
         return <div className="p-7 text-slate-500">Cargando publicación...</div>
@@ -414,15 +413,6 @@ const handleDeleteComment = (commentId: string) => {
                                 currentUserId={currentUserId}
                                 initialSummary={reactionSummary}
                             />
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsUp size={18} />
-                                <span>0</span>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsDown size={18} />
-                                <span>0</span>
-                            </div>
 
                             <div className="flex items-center gap-1.5">
                                 <MessageCircle size={18} />
@@ -470,7 +460,6 @@ const handleDeleteComment = (commentId: string) => {
                             <CommentList
                                 comments={comments}
                                 currentUserId={currentUserId}
-                                currentUserName={currentUserName}
                                 onReply={handleReplyComment}
                                 onEdit={handleEditComment}
                                 onDelete={handleDeleteComment}
