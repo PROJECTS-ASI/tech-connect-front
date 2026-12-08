@@ -1,16 +1,12 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-<<<<<<< HEAD
-import RegisterPage from '../features/auth/pages/RegisterPage'
-import LoginPage from '../features/auth/pages/LoginPage'
-import NotificationsPage from '../features/notifications/pages/NotificationsPage'
-=======
 
 import RegisterPage from '../features/auth/pages/RegisterPage'
 import LoginPage from '../features/auth/pages/LoginPage'
+import NotificationsPage from '../features/notifications/pages/NotificationsPage'
+
 import MainLayout from '../components/layout/MainLayout'
-import FeedPage from '../features/posts/pages/FeedPage';
->>>>>>> origin/testing
+import FeedPage from '../features/posts/pages/FeedPage'
 
 function PagePlaceholder({ title }: { title: string }) {
     return (
@@ -34,21 +30,17 @@ function AppRouter() {
 
                     <Route path="/feed" element={<FeedPage />} />
 
-<<<<<<< HEAD
-                <Route path="/notifications" element={<NotificationsPage />} />
-=======
-                    <Route path="/events" element={<PagePlaceholder title="Eventos y hackathons" />}/>
->>>>>>> origin/testing
+                    <Route path="/events" element={<PagePlaceholder title="Eventos y hackathons" />} />
 
-                    <Route path="/discover" element={<PagePlaceholder title="Descubrir personas" />}/>
+                    <Route path="/discover" element={<PagePlaceholder title="Descubrir personas" />} />
 
-                    <Route path="/notifications" element={<PagePlaceholder title="Notificaciones" />}/>
+                    <Route path="/notifications" element={<NotificationsPage />} />
 
                     <Route path="/profile/:id" element={<PagePlaceholder title="Perfil de usuario" />} />
                 </Route>
 
                 {/* Ruta no encontrada */}
-                <Route path="*" element={<PagePlaceholder title="Página no encontrada" />}/>
+                <Route path="*" element={<PagePlaceholder title="Página no encontrada" />} />
             </Routes>
         </BrowserRouter>
     )
