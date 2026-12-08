@@ -7,15 +7,23 @@ export interface ReactionSummary {
     myReaction: boolean | null // true = like, false = dislike, null = ninguna
 }
 
-async function getCurrentUserId() {
+export const EMPTY_REACTION_SUMMARY: ReactionSummary = {
+    likes: 0,
+    dislikes: 0,
+    myReaction: null,
+}
+
+async function resolveCurrentUserId(currentUserId?: string): Promise<string> {
+    if (currentUserId) return currentUserId
+
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('No se pudo identificar al usuario.')
     return user.id
 }
 
 // Cuenta likes/dislikes de una publicación y dice qué reacción tengo yo
-export async function getReactionSummary(postId: string): Promise<ReactionSummary> {
-    const userId = await getCurrentUserId()
+export async function getReactionSummary(postId: string, currentUserId?: string): Promise<ReactionSummary> {
+    const userId = await resolveCurrentUserId(currentUserId)
 
     const { data, error } = await supabase
         .from('post_reactions')
@@ -30,13 +38,57 @@ export async function getReactionSummary(postId: string): Promise<ReactionSummar
     return {
         likes: reactions.filter((r) => r.is_like).length,
         dislikes: reactions.filter((r) => !r.is_like).length,
-        myReaction: mine ? mine.is_like : null
+        myReaction: mine ? mine.is_like : null,
     }
 }
 
+// Obtener en una sola consulta las reacciones de múltiples publicaciones (evita N+1)
+export async function getReactionsSummaryByPostIds(
+    postIds: string[],
+    currentUserId?: string | null
+): Promise<Record<string, ReactionSummary>> {
+    if (postIds.length === 0) return {}
+
+    const userId = currentUserId ?? (await supabase.auth.getUser()).data.user?.id ?? null
+
+    const { data, error } = await supabase
+        .from('post_reactions')
+        .select('post_id, user_id, is_like')
+        .in('post_id', postIds)
+
+    if (error) throw error
+
+    const summaries: Record<string, ReactionSummary> = {}
+    for (const id of postIds) {
+        summaries[id] = { likes: 0, dislikes: 0, myReaction: null }
+    }
+
+    for (const row of data ?? []) {
+        const entry = summaries[row.post_id]
+        if (!entry) continue
+
+        if (row.is_like) {
+            entry.likes += 1
+        } else {
+            entry.dislikes += 1
+        }
+
+        if (userId && row.user_id === userId) {
+            entry.myReaction = row.is_like
+        }
+    }
+
+    return summaries
+}
+
 // Da, cambia o quita una reacción
-export async function toggleReaction(postId: string, postOwnerId: string, isLike: boolean) {
-    const userId = await getCurrentUserId()
+export async function toggleReaction(
+    postId: string,
+    postOwnerId: string,
+    isLike: boolean,
+    currentUserId?: string
+) {
+    const userId = await resolveCurrentUserId(currentUserId)
 
     const { data: existing, error: findError } = await supabase
         .from('post_reactions')

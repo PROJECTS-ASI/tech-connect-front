@@ -4,15 +4,18 @@ import FollowListModal from './FollowListModal'
 
 interface Props {
     userId: string
+    refreshKey?: number
 }
 
-function FollowStats({ userId }: Props) {
+function FollowStats({ userId, refreshKey = 0 }: Props) {
     const [counts, setCounts] = useState({ followers: 0, following: 0 })
     const [mode, setMode] = useState<'followers' | 'following' | null>(null)
 
     useEffect(() => {
-        getFollowCounts(userId).then(setCounts).catch((e) => console.error('Error al cargar contadores:', e))
-    }, [userId])
+        getFollowCounts(userId)
+            .then(setCounts)
+            .catch((e) => console.error('Error al cargar contadores:', e))
+    }, [userId, refreshKey])
 
     return (
         <>

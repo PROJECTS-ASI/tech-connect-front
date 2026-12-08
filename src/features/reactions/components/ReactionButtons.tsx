@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import { ThumbsUp, ThumbsDown } from 'lucide-react'
 import { useReactions } from '../hooks/useReactions'
+import type { ReactionSummary } from '../services/reactionService'
 import ReactionUsersModal from './ReactionUsersModal'
 
 interface Props {
     postId: string
     postOwnerId: string
+    initialSummary?: ReactionSummary
+    currentUserId?: string | null
 }
 
-function ReactionButtons({ postId, postOwnerId }: Props) {
-    const { likes, dislikes, myReaction, busy, toggleLike, toggleDislike } = useReactions(postId, postOwnerId)
+function ReactionButtons({ postId, postOwnerId, initialSummary, currentUserId }: Props) {
+    const { likes, dislikes, myReaction, busy, toggleLike, toggleDislike } = useReactions(postId, postOwnerId, {
+        initialSummary,
+        currentUserId,
+    })
     const [showUsers, setShowUsers] = useState(false)
 
     return (

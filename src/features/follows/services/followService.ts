@@ -1,15 +1,31 @@
 import { supabase } from '../../../lib/supabase'
 import { createNotification } from '../../notifications/services/notificationService'
 
-async function getCurrentUserId() {
+async function resolveCurrentUserId(currentUserId?: string): Promise<string> {
+    if (currentUserId) return currentUserId
+
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('No se pudo identificar al usuario.')
     return user.id
 }
 
+// Obtener en una sola consulta todos los IDs que sigo (evita N+1 en listas)
+export async function getMyFollowingIds(currentUserId?: string): Promise<Set<string>> {
+    const userId = await resolveCurrentUserId(currentUserId)
+
+    const { data, error } = await supabase
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', userId)
+
+    if (error) throw error
+    return new Set((data ?? []).map((row) => row.following_id))
+}
+
 // ¿Yo sigo a este usuario?
-export async function isFollowing(targetUserId: string): Promise<boolean> {
-    const userId = await getCurrentUserId()
+export async function isFollowing(targetUserId: string, currentUserId?: string): Promise<boolean> {
+    const userId = await resolveCurrentUserId(currentUserId)
+    if (userId === targetUserId) return false
 
     const { data, error } = await supabase
         .from('follows')
@@ -23,8 +39,8 @@ export async function isFollowing(targetUserId: string): Promise<boolean> {
 }
 
 // Seguir
-export async function followUser(targetUserId: string) {
-    const userId = await getCurrentUserId()
+export async function followUser(targetUserId: string, currentUserId?: string) {
+    const userId = await resolveCurrentUserId(currentUserId)
     if (userId === targetUserId) return
 
     const { error } = await supabase
@@ -42,8 +58,8 @@ export async function followUser(targetUserId: string) {
 }
 
 // Dejar de seguir
-export async function unfollowUser(targetUserId: string) {
-    const userId = await getCurrentUserId()
+export async function unfollowUser(targetUserId: string, currentUserId?: string) {
+    const userId = await resolveCurrentUserId(currentUserId)
 
     const { error } = await supabase
         .from('follows')
@@ -80,7 +96,7 @@ export async function getFollowing(userId: string) {
 export async function getFollowCounts(userId: string) {
     const [followers, following] = await Promise.all([
         supabase.from('follows').select('id', { count: 'exact', head: true }).eq('following_id', userId),
-        supabase.from('follows').select('id', { count: 'exact', head: true }).eq('follower_id', userId)
+        supabase.from('follows').select('id', { count: 'exact', head: true }).eq('follower_id', userId),
     ])
 
     if (followers.error) throw followers.error

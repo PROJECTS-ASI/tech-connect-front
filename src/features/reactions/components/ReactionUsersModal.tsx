@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { getUsersWhoReacted } from '../services/reactionService'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 interface ReactionUser {
     id: string
+    user_id: string
     is_like: boolean
     users: { first_name: string; last_name: string; avatar_url: string | null } | { first_name: string; last_name: string; avatar_url: string | null }[] | null
 }
@@ -54,14 +56,22 @@ function ReactionUsersModal({ postId, onClose }: Props) {
                         const u = Array.isArray(r.users) ? r.users[0] : r.users
                         return (
                             <li key={r.id} className="flex items-center gap-3">
-                                {u?.avatar_url ? (
-                                    <img src={u.avatar_url} alt="Avatar" className="h-9 w-9 rounded-full object-cover" />
-                                ) : (
-                                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-600">
-                                        {u?.first_name?.charAt(0) ?? 'U'}
-                                    </div>
-                                )}
-                                <span className="flex-1 text-sm text-slate-700">{u?.first_name} {u?.last_name}</span>
+                                <Link to={`/profile/${r.user_id}`} onClick={onClose} className="shrink-0">
+                                    {u?.avatar_url ? (
+                                        <img src={u.avatar_url} alt="Avatar" className="h-9 w-9 rounded-full object-cover" />
+                                    ) : (
+                                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-600">
+                                            {u?.first_name?.charAt(0) ?? 'U'}
+                                        </div>
+                                    )}
+                                </Link>
+                                <Link
+                                    to={`/profile/${r.user_id}`}
+                                    onClick={onClose}
+                                    className="flex-1 text-sm text-slate-700 hover:text-blue-600"
+                                >
+                                    {u?.first_name} {u?.last_name}
+                                </Link>
                                 <span className="text-sm">{r.is_like ? '👍' : '👎'}</span>
                             </li>
                         )

@@ -7,6 +7,8 @@ import { uploadPostImage } from '../services/postImageService'
 import { Link } from 'react-router-dom'
 import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
+import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
+import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
 
 
 interface FeedPost {
@@ -36,6 +38,8 @@ function FeedPage() {
     const [imagePreview, setImagePreview] = useState<string | null>(null);
 
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+    const [reactionsByPost, setReactionsByPost] = useState<Record<string, ReactionSummary>>({});
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -61,18 +65,29 @@ function FeedPage() {
                 };
                 setCurrentUserId(user.id);
 
-                // Obtener perfil del usuario autenticado
-                const { data: profile, error: profileError } = await supabase.from('users').select('first_name').eq('id', user.id).maybeSingle();
-                if (profileError) throw profileError;
-                if (profile) {
-                    setFirstName(profile.first_name);
+                // Obtener perfil, publicaciones y seguidos en paralelo
+                const [profileResponse, postsResponse, myFollowingIds] = await Promise.all([
+                    supabase.from('users').select('first_name').eq('id', user.id).maybeSingle(),
+                    supabase.from('posts').select(`id,user_id,content,image_url,type,created_at,users(first_name,last_name,avatar_url)`).eq('type', 'POST').order('created_at', { ascending: false }),
+                    getMyFollowingIds(user.id),
+                ]);
+
+                if (profileResponse.error) throw profileResponse.error;
+                if (postsResponse.error) throw postsResponse.error;
+
+                if (profileResponse.data) {
+                    setFirstName(profileResponse.data.first_name);
                 };
 
-                // Obtener publicaciones del feed
-                const { data, error } = await supabase.from('posts').select(`id,user_id,content,image_url,type,created_at,users(first_name,last_name,avatar_url)`).eq('type', 'POST').order('created_at', { ascending: false });
-                if (error) throw error;
+                const loadedPosts = (postsResponse.data ?? []) as unknown as FeedPost[];
+                const reactionsMap = await getReactionsSummaryByPostIds(
+                    loadedPosts.map((post) => post.id),
+                    user.id
+                );
 
-                setPosts((data ?? []) as unknown as FeedPost[]);
+                setFollowingIds(myFollowingIds);
+                setReactionsByPost(reactionsMap);
+                setPosts(loadedPosts);
             } catch (error) {
                 console.error('Error al cargar el feed:', error)
                 setErrorMessage('No se pudieron cargar las publicaciones.')
@@ -109,7 +124,14 @@ function FeedPage() {
             const { data, error } = await supabase.from('posts').select(`id,user_id,content,image_url,type,created_at,users(first_name,last_name,avatar_url)`).eq('type', 'POST').order('created_at', { ascending: false });
             if (error) throw error;
 
-            setPosts((data ?? []) as unknown as FeedPost[]);
+            const loadedPosts = (data ?? []) as unknown as FeedPost[];
+            const reactionsMap = await getReactionsSummaryByPostIds(
+                loadedPosts.map((post) => post.id),
+                currentUserId
+            );
+
+            setReactionsByPost(reactionsMap);
+            setPosts(loadedPosts);
         } catch (error) {
             console.error('Error al crear publicación:', error);
             setPublishMessage('No se pudo crear la publicación.');
@@ -276,6 +298,24 @@ function FeedPage() {
         setImagePreview(null);
     };
 
+    async function handleToggleFollow(targetUserId: string, nextFollowing: boolean) {
+        if (nextFollowing) {
+            await followUser(targetUserId, currentUserId ?? undefined);
+        } else {
+            await unfollowUser(targetUserId, currentUserId ?? undefined);
+        }
+
+        setFollowingIds((prev) => {
+            const next = new Set(prev);
+            if (nextFollowing) {
+                next.add(targetUserId);
+            } else {
+                next.delete(targetUserId);
+            }
+            return next;
+        });
+    };
+
     function formatDate(date: string) {
         return new Date(date).toLocaleString('es-PE', {
             timeZone: 'America/Lima',
@@ -386,25 +426,24 @@ function FeedPage() {
 
                         {!loading && !errorMessage && posts.map((post) => (
                             <article key={post.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="flex items-center gap-3">
+                                <div className="flex items-center justify-between gap-3 mb-4">
+                                    <div className="flex items-center gap-3 min-w-0">
                                         {post.users?.avatar_url ? (
-                                            <img src={post.users.avatar_url} alt="Avatar" className="w-10 h-10 rounded-full object-cover"/>
+                                            <img src={post.users.avatar_url} alt="Avatar" className="w-10 h-10 rounded-full object-cover shrink-0"/>
                                         ) : (
-                                            <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold">
+                                            <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold shrink-0">
                                                 {post.users?.first_name?.charAt(0) ?? 'U'}
                                             </div>
                                         )}
 
-                                        <div>
-                                            <p className="text-xs font-semibold text-slate-800">{post.users?.first_name} {post.users?.last_name}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-semibold text-slate-800 truncate">{post.users?.first_name} {post.users?.last_name}</p>
                                             <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
-                                            <FollowButton targetUserId={post.user_id} />
                                         </div>
                                     </div>
 
-                                    {currentUserId === post.user_id && (
-                                        <div className="flex items-center gap-2">
+                                    {currentUserId === post.user_id ? (
+                                        <div className="flex items-center gap-2 shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => handleStartEdit(post)}
@@ -423,6 +462,13 @@ function FeedPage() {
                                                 <Trash2 size={17} />
                                             </button>
                                         </div>
+                                    ) : (
+                                        <FollowButton
+                                            targetUserId={post.user_id}
+                                            currentUserId={currentUserId}
+                                            isFollowing={followingIds.has(post.user_id)}
+                                            onToggle={handleToggleFollow}
+                                        />
                                     )}
                                 </div>
 
@@ -495,7 +541,12 @@ function FeedPage() {
 
                                 <div className="border-t border-slate-100 pt-3 mt-3">
                                     <div className="flex items-center gap-5 text-sm text-slate-500">
-                                       <ReactionButtons postId={post.id} postOwnerId={post.user_id} />
+                                        <ReactionButtons
+                                            postId={post.id}
+                                            postOwnerId={post.user_id}
+                                            currentUserId={currentUserId}
+                                            initialSummary={reactionsByPost[post.id] ?? EMPTY_REACTION_SUMMARY}
+                                        />
 
                                         <div className="flex items-center gap-1.5">
                                             <MessageCircle size={18} />
