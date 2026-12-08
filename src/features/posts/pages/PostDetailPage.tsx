@@ -1,10 +1,18 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate  } from 'react-router-dom'
-import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { deletePost, getPostById, updatePost } from '../services/postService'
 import { supabase } from '../../../lib/supabase';
 import { uploadPostImage } from '../services/postImageService';
+import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
+import { followUser, isFollowing, unfollowUser } from '../../follows/services/followService'
+import { EMPTY_REACTION_SUMMARY, getReactionSummary, type ReactionSummary } from '../../reactions/services/reactionService'
+
+import { useComments } from '../../comments/hooks/useComments';
+import CommentForm from '../../comments/components/CommentForm';
+import CommentList from '../../comments/components/CommentList';
 
 function PostDetailPage() {
     const { postId } = useParams();
@@ -13,6 +21,8 @@ function PostDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [isFollowingAuthor, setIsFollowingAuthor] = useState(false);
+    const [reactionSummary, setReactionSummary] = useState<ReactionSummary>(EMPTY_REACTION_SUMMARY);
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -28,6 +38,17 @@ function PostDetailPage() {
     const [postToDelete, setPostToDelete] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
 
+    const {
+        comments,
+        loading: commentsLoading,
+        error: commentsError,
+        addComment,
+        editComment,
+        removeComment
+    } = useComments(postId ?? '', post?.user_id ?? null, currentUserId);
+
+    const [commentError, setCommentError] = useState('');
+
     useEffect(() => {
         if (!postId) return;
 
@@ -37,9 +58,21 @@ function PostDetailPage() {
                 setError('');
 
                 const { data: { user } } = await supabase.auth.getUser();
-                setCurrentUserId(user?.id ?? null);
+                const userId = user?.id ?? null;
+                setCurrentUserId(userId);
 
-                const data = await getPostById(postId);
+                const [data, summary] = await Promise.all([
+                    getPostById(postId),
+                    userId ? getReactionSummary(postId, userId) : Promise.resolve(EMPTY_REACTION_SUMMARY),
+                ]);
+
+                if (userId && data.user_id !== userId) {
+                    setIsFollowingAuthor(await isFollowing(data.user_id, userId));
+                } else {
+                    setIsFollowingAuthor(false);
+                }
+
+                setReactionSummary(summary);
                 setPost(data);
             } catch (err) {
                 console.error(err);
@@ -153,6 +186,74 @@ function PostDetailPage() {
     }
 };
 
+    async function handleToggleFollow(targetUserId: string, nextFollowing: boolean) {
+        if (nextFollowing) {
+            await followUser(targetUserId, currentUserId ?? undefined);
+        } else {
+            await unfollowUser(targetUserId, currentUserId ?? undefined);
+        }
+        setIsFollowingAuthor(nextFollowing);
+    };
+    // Crear un comentario principal
+    const handleAddComment = async (content: string) => {
+        try {
+            setCommentError('');
+            await addComment(content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar el comentario.'
+            );
+            throw err;
+        }
+    };
+
+    // Responder a un comentario
+    const handleReplyComment = async (content: string, parentId: string) => {
+        try {
+            setCommentError('');
+            await addComment(content, parentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo publicar la respuesta.'
+            );
+            throw err;
+        }
+    };
+
+    // Editar un comentario
+    const handleEditComment = async (commentId: string, content: string) => {
+        try {
+            setCommentError('');
+            await editComment(commentId, content);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo editar el comentario.'
+            );
+            throw err;
+        }
+    };
+
+    // Eliminar un comentario
+    const handleDeleteComment = async (commentId: string) => {
+        try {
+            setCommentError('');
+            await removeComment(commentId);
+        } catch (err) {
+            setCommentError(
+                err instanceof Error
+                    ? err.message
+                    : 'No se pudo eliminar el comentario.'
+            );
+            throw err;
+        }
+    };
+
     if (loading) {
         return <div className="p-7 text-slate-500">Cargando publicación...</div>
     };
@@ -179,17 +280,17 @@ function PostDetailPage() {
                 <article className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
                     <div className="flex items-start justify-between gap-3">
                         {/* Autor */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                             {author?.avatar_url ? (
-                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover"/>
+                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover shrink-0"/>
                             ) : (
-                                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold">
+                                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold shrink-0">
                                     {fullName.charAt(0).toUpperCase()}
                                 </div>
                             )}
 
-                            <div>
-                                <p className="font-semibold text-slate-800">{fullName}</p>
+                            <div className="min-w-0">
+                                <p className="font-semibold text-slate-800 truncate">{fullName}</p>
                                 <p className="text-xs text-slate-500">
                                     {author?.academic_cycle || 'Estudiante de TI'}
                                 </p>
@@ -200,8 +301,8 @@ function PostDetailPage() {
                         </div>
 
                         {/* Acciones */}
-                        {isOwner && (
-                            <div className="flex items-center gap-3 pt-1">
+                        {isOwner ? (
+                            <div className="flex items-center gap-3 pt-1 shrink-0">
                                 <button
                                     onClick={handleStartEdit}
                                     className="text-slate-400 hover:text-indigo-600 transition-colors"
@@ -219,6 +320,13 @@ function PostDetailPage() {
                                     <Trash2 size={17} />
                                 </button>
                             </div>
+                        ) : (
+                            <FollowButton
+                                targetUserId={post.user_id}
+                                currentUserId={currentUserId}
+                                isFollowing={isFollowingAuthor}
+                                onToggle={handleToggleFollow}
+                            />
                         )}
                     </div>
 
@@ -299,23 +407,66 @@ function PostDetailPage() {
                     {/* Interacciones */}
                     <div className="border-t border-slate-100 pt-3 mt-4">
                         <div className="flex items-center gap-5 text-sm text-slate-500">
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsUp size={18} />
-                                <span>0</span>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                                <ThumbsDown size={18} />
-                                <span>0</span>
-                            </div>
+                            <ReactionButtons
+                                postId={post.id}
+                                postOwnerId={post.user_id}
+                                currentUserId={currentUserId}
+                                initialSummary={reactionSummary}
+                            />
 
                             <div className="flex items-center gap-1.5">
                                 <MessageCircle size={18} />
-                                <span>0</span>
+                                <span>{comments.length}</span>
                             </div>
                         </div>
                     </div>
                 </article>
+                
+                {/* Sección de comentarios */}
+                <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 className="mb-4 text-lg font-semibold text-slate-800">
+                        Comentarios ({comments.length})
+                    </h2>
+
+                    {/* Formulario para escribir un comentario */}
+                    {currentUserId ? (
+                        <CommentForm
+                            onSubmit={handleAddComment}
+                            placeholder="Escribe un comentario..."
+                            buttonText="Comentar"
+                        />
+                    ) : (
+                        <p className="text-sm text-slate-500">
+                            Debes iniciar sesión para comentar.
+                        </p>
+                    )}
+
+                    {commentError && (
+                        <p className="mt-3 text-sm text-red-500">
+                            {commentError}
+                        </p>
+                    )}
+
+                    <div className="mt-5 border-t border-slate-100 pt-4">
+                        {commentsLoading ? (
+                            <p className="text-sm text-slate-500">
+                                Cargando comentarios...
+                            </p>
+                        ) : commentsError ? (
+                            <p className="text-sm text-red-500">
+                                {commentsError}
+                            </p>
+                        ) : (
+                            <CommentList
+                                comments={comments}
+                                currentUserId={currentUserId}
+                                onReply={handleReplyComment}
+                                onEdit={handleEditComment}
+                                onDelete={handleDeleteComment}
+                            />
+                        )}
+                    </div>
+                </section>
 
                 {editSuccess && (
                     <p className="mt-3 text-sm text-green-600">

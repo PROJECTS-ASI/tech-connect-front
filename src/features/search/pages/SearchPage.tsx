@@ -1,8 +1,14 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Search, Users, FileText, ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react'
+import { Search, Users, FileText, MessageCircle } from 'lucide-react'
+import { supabase } from '../../../lib/supabase'
 import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
+import ReactionButtons from '../../reactions/components/ReactionButtons'
+import FollowButton from '../../follows/components/FollowButton'
+import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
+import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
+import { getCommentCountsByPostIds } from '../../comments/services/commentService'
 
 function SearchPage() {
     const [searchParams] = useSearchParams();
@@ -10,6 +16,10 @@ function SearchPage() {
 
     const [users, setUsers] = useState<UserSearchResult[]>([]);
     const [posts, setPosts] = useState<PostSearchResult[]>([]);
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+    const [reactionsByPost, setReactionsByPost] = useState<Record<string, ReactionSummary>>({});
+    const [commentCountsByPost, setCommentCountsByPost] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
@@ -18,6 +28,8 @@ function SearchPage() {
             if (!searchTerm) {
                 setUsers([]);
                 setPosts([]);
+                setReactionsByPost({});
+                setCommentCountsByPost({});
                 return;
             };
 
@@ -25,11 +37,25 @@ function SearchPage() {
                 setLoading(true);
                 setErrorMessage('');
 
-                const [userResults, postResults] = await Promise.all([
+                const [{ data: { user } }, userResults, postResults] = await Promise.all([
+                    supabase.auth.getUser(),
                     searchUsers(searchTerm),
                     searchPosts(searchTerm),
                 ]);
 
+                const userId = user?.id ?? null;
+                setCurrentUserId(userId);
+
+                const postIds = postResults.map((post) => post.id);
+                const [myFollowingIds, reactionsMap, commentCountsMap] = await Promise.all([
+                    userId ? getMyFollowingIds(userId) : Promise.resolve(new Set<string>()),
+                    getReactionsSummaryByPostIds(postIds, userId),
+                    getCommentCountsByPostIds(postIds),
+                ]);
+
+                setFollowingIds(myFollowingIds);
+                setReactionsByPost(reactionsMap);
+                setCommentCountsByPost(commentCountsMap);
                 setUsers(userResults);
                 setPosts(postResults);
             } catch (error) {
@@ -42,6 +68,24 @@ function SearchPage() {
 
         loadResults();
     }, [searchTerm]);
+
+    async function handleToggleFollow(targetUserId: string, nextFollowing: boolean) {
+        if (nextFollowing) {
+            await followUser(targetUserId, currentUserId ?? undefined);
+        } else {
+            await unfollowUser(targetUserId, currentUserId ?? undefined);
+        }
+
+        setFollowingIds((prev) => {
+            const next = new Set(prev);
+            if (nextFollowing) {
+                next.add(targetUserId);
+            } else {
+                next.delete(targetUserId);
+            }
+            return next;
+        });
+    };
 
     function formatDate(date: string) {
         return new Date(date).toLocaleString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
@@ -112,13 +156,24 @@ function SearchPage() {
                                             </Link>
 
                                             <div className="min-w-0 flex-1">
-                                                <Link to={`/profile/${user.id}`} className="font-semibold text-slate-800 hover:text-blue-600 transition">
-                                                    {fullName}
-                                                </Link>
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <Link to={`/profile/${user.id}`} className="font-semibold text-slate-800 hover:text-blue-600 transition block truncate">
+                                                            {fullName}
+                                                        </Link>
 
-                                                <p className="text-xs text-slate-500 mt-1">
-                                                    {user.academic_cycle || 'Estudiante de TI'}
-                                                </p>
+                                                        <p className="text-xs text-slate-500 mt-1">
+                                                            {user.academic_cycle || 'Estudiante de TI'}
+                                                        </p>
+                                                    </div>
+
+                                                    <FollowButton
+                                                        targetUserId={user.id}
+                                                        currentUserId={currentUserId}
+                                                        isFollowing={followingIds.has(user.id)}
+                                                        onToggle={handleToggleFollow}
+                                                    />
+                                                </div>
 
                                                 {user.biography && (
                                                     <p className="text-sm text-slate-600 mt-2 line-clamp-2">
@@ -170,28 +225,36 @@ function SearchPage() {
                                             className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 w-full"
                                         >
                                             {/* Autor */}
-                                            <div className="flex items-center gap-3">
-                                                <Link to={`/profile/${post.user_id}`} className="shrink-0">
-                                                    {author?.avatar_url ? (
-                                                        <img
-                                                            src={author.avatar_url}
-                                                            alt={fullName}
-                                                            className="w-10 h-10 rounded-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-semibold">
-                                                            {initials}
-                                                        </div>
-                                                    )}
-                                                </Link>
-
-                                                <div className="min-w-0">
-                                                    <Link to={`/profile/${post.user_id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition">
-                                                        {fullName}
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <Link to={`/profile/${post.user_id}`} className="shrink-0">
+                                                        {author?.avatar_url ? (
+                                                            <img
+                                                                src={author.avatar_url}
+                                                                alt={fullName}
+                                                                className="w-10 h-10 rounded-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-semibold">
+                                                                {initials}
+                                                            </div>
+                                                        )}
                                                     </Link>
 
-                                                    <p className="text-xs text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
+                                                    <div className="min-w-0">
+                                                        <Link to={`/profile/${post.user_id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition block truncate">
+                                                            {fullName}
+                                                        </Link>
+                                                        <p className="text-xs text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
+                                                    </div>
                                                 </div>
+
+                                                <FollowButton
+                                                    targetUserId={post.user_id}
+                                                    currentUserId={currentUserId}
+                                                    isFollowing={followingIds.has(post.user_id)}
+                                                    onToggle={handleToggleFollow}
+                                                />
                                             </div>
 
                                             {/* Contenido */}
@@ -209,20 +272,21 @@ function SearchPage() {
 
                                             <div className="border-t border-slate-100 pt-3 mt-3">
                                                 <div className="flex items-center gap-5 text-sm text-slate-500">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsUp size={18} />
-                                                        <span>0</span>
-                                                    </div>
+                                                    <ReactionButtons
+                                                        postId={post.id}
+                                                        postOwnerId={post.user_id}
+                                                        currentUserId={currentUserId}
+                                                        initialSummary={reactionsByPost[post.id] ?? EMPTY_REACTION_SUMMARY}
+                                                    />
 
-                                                    <div className="flex items-center gap-1.5">
-                                                        <ThumbsDown size={18} />
-                                                        <span>0</span>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1.5">
+                                                    <Link
+                                                        to={`/posts/${post.id}`}
+                                                        className="flex items-center gap-1.5 hover:text-blue-600 transition-colors"
+                                                        title="Ver comentarios"
+                                                    >
                                                         <MessageCircle size={18} />
-                                                        <span>0</span>
-                                                    </div>
+                                                        <span>{commentCountsByPost[post.id] ?? 0}</span>
+                                                    </Link>
                                                 </div>
                                             </div>
 
