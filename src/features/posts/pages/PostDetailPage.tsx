@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { useParams, Link, useNavigate  } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, MessageCircle, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { deletePost, getPostById, updatePost } from '../services/postService'
 import { supabase } from '../../../lib/supabase';
@@ -85,7 +85,11 @@ function PostDetailPage() {
         loadPost();
     }, [postId]);
 
+    const isOwner = Boolean(currentUserId && post && currentUserId === post.user_id);
+
     const handleStartEdit = () => {
+        if (!isOwner) return;
+
         setEditingPostId(post.id);
         setEditContent(post.content);
         setEditImageUrl(post.image_url);
@@ -112,11 +116,12 @@ function PostDetailPage() {
         if (!allowedTypes.includes(file.type)) {
             setEditError('Solo se permiten imágenes JPG, PNG o WEBP.');
             return;
-        };
+        }
+
         if (file.size > 5 * 1024 * 1024) {
             setEditError('La imagen no debe superar los 5 MB.');
             return;
-        };
+        }
 
         setEditSelectedImage(file);
         setEditImagePreview(URL.createObjectURL(file));
@@ -130,10 +135,15 @@ function PostDetailPage() {
     };
 
     const handleUpdatePost = async () => {
+        if (!isOwner) {
+            setEditError('No puedes editar publicaciones de otros usuarios.');
+            return;
+        }
+
         if (!editContent.trim() && !editSelectedImage && !editImageUrl) {
             setEditError('La publicación debe tener texto o una imagen.');
             return;
-        };
+        }
 
         try {
             setUpdating(true);
@@ -157,34 +167,48 @@ function PostDetailPage() {
             setEditError('No se pudo actualizar la publicación.');
         } finally {
             setUpdating(false);
-        };
+        }
     };
 
-    function handleDeletePost(postId: string) {
-        setPostToDelete(postId)
-        setShowDeleteModal(true)
-    };
+    function handleDeletePost(targetPostId: string) {
+        if (!isOwner || targetPostId !== post.id) {
+            setError('No puedes eliminar publicaciones de otros usuarios.');
+            return;
+        }
+
+        setPostToDelete(targetPostId);
+        setShowDeleteModal(true);
+    }
 
     async function confirmDeletePost() {
-    if (!postToDelete) return;
+        if (!postToDelete || !isOwner || postToDelete !== post.id) {
+            setError('No tienes permiso para eliminar esta publicación.');
+            setShowDeleteModal(false);
+            setPostToDelete(null);
+            return;
+        }
 
-    try {
-        setDeleting(true);
+        try {
+            setDeleting(true);
 
-        await deletePost(postToDelete);
+            await deletePost(postToDelete);
 
-        setShowDeleteModal(false);
-        setPostToDelete(null);
+            setShowDeleteModal(false);
+            setPostToDelete(null);
 
-        navigate('/feed');
-    } catch (error) {
-        console.error('Error al eliminar publicación:', error);
-        setError('No se pudo eliminar la publicación.');
-        setShowDeleteModal(false);
-    } finally {
-        setDeleting(false);
+            navigate('/feed');
+        } catch (error) {
+            console.error('Error al eliminar publicación:', error);
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : 'No se pudo eliminar la publicación.'
+            );
+            setShowDeleteModal(false);
+        } finally {
+            setDeleting(false);
+        }
     }
-};
 
     async function handleToggleFollow(targetUserId: string, nextFollowing: boolean) {
         if (nextFollowing) {
@@ -192,8 +216,10 @@ function PostDetailPage() {
         } else {
             await unfollowUser(targetUserId, currentUserId ?? undefined);
         }
+
         setIsFollowingAuthor(nextFollowing);
-    };
+    }
+
     // Crear un comentario principal
     const handleAddComment = async (content: string) => {
         try {
@@ -256,16 +282,15 @@ function PostDetailPage() {
 
     if (loading) {
         return <div className="p-7 text-slate-500">Cargando publicación...</div>
-    };
+    }
 
     if (error || !post) {
         return <div className="p-7 text-red-500">{error || 'Publicación no encontrada.'}</div>
-    };
+    }
 
     const author = Array.isArray(post.users) ? post.users[0] : post.users;
-    const isOwner = currentUserId === post.user_id;
     const fullName = author ? `${author.first_name} ${author.last_name}` : 'Usuario';
-    
+
     return (
         <div className="p-5 lg:p-7">
             <div className="max-w-[900px]">
@@ -282,7 +307,7 @@ function PostDetailPage() {
                         {/* Autor */}
                         <div className="flex items-center gap-3 min-w-0">
                             {author?.avatar_url ? (
-                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover shrink-0"/>
+                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover shrink-0" />
                             ) : (
                                 <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold shrink-0">
                                     {fullName.charAt(0).toUpperCase()}
@@ -295,7 +320,14 @@ function PostDetailPage() {
                                     {author?.academic_cycle || 'Estudiante de TI'}
                                 </p>
                                 <p className="text-xs text-slate-400">
-                                    {new Date(post.created_at).toLocaleString('es-PE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima'})}
+                                    {new Date(post.created_at).toLocaleString('es-PE', {
+                                        day: 'numeric',
+                                        month: 'short',
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        timeZone: 'America/Lima'
+                                    })}
                                 </p>
                             </div>
                         </div>
@@ -304,6 +336,7 @@ function PostDetailPage() {
                         {isOwner ? (
                             <div className="flex items-center gap-3 pt-1 shrink-0">
                                 <button
+                                    type="button"
                                     onClick={handleStartEdit}
                                     className="text-slate-400 hover:text-indigo-600 transition-colors"
                                     title="Editar publicación"
@@ -342,7 +375,7 @@ function PostDetailPage() {
 
                             {editImagePreview && (
                                 <div className="relative">
-                                    <img src={editImagePreview} alt="Vista previa" className="w-full max-h-[500px] object-contain rounded-lg"/>
+                                    <img src={editImagePreview} alt="Vista previa" className="w-full max-h-[500px] object-contain rounded-lg" />
 
                                     <button
                                         type="button"
@@ -359,7 +392,12 @@ function PostDetailPage() {
                                 <label className="flex items-center gap-2 text-sm text-slate-500 hover:text-indigo-600 cursor-pointer">
                                     <ImagePlus size={18} />
                                     Cambiar imagen
-                                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleEditImageChange} className="hidden"/>
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onChange={handleEditImageChange}
+                                        className="hidden"
+                                    />
                                 </label>
 
                                 <div className="flex items-center gap-2">
@@ -403,7 +441,6 @@ function PostDetailPage() {
                         </>
                     )}
 
-
                     {/* Interacciones */}
                     <div className="border-t border-slate-100 pt-3 mt-4">
                         <div className="flex items-center gap-5 text-sm text-slate-500">
@@ -421,14 +458,13 @@ function PostDetailPage() {
                         </div>
                     </div>
                 </article>
-                
+
                 {/* Sección de comentarios */}
                 <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h2 className="mb-4 text-lg font-semibold text-slate-800">
                         Comentarios ({comments.length})
                     </h2>
 
-                    {/* Formulario para escribir un comentario */}
                     {currentUserId ? (
                         <CommentForm
                             onSubmit={handleAddComment}
@@ -477,16 +513,24 @@ function PostDetailPage() {
                 {showDeleteModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                         <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600"><Trash2 size={22} /></div>
-                            <h2 className="text-center text-lg font-bold text-slate-800">¿Eliminar publicación?</h2>
-                            <p className="mt-2 text-center text-sm text-slate-500">Esta acción eliminará tu publicación y no podrás recuperarla.</p>
+                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+                                <Trash2 size={22} />
+                            </div>
+
+                            <h2 className="text-center text-lg font-bold text-slate-800">
+                                ¿Eliminar publicación?
+                            </h2>
+
+                            <p className="mt-2 text-center text-sm text-slate-500">
+                                Esta acción eliminará tu publicación y no podrás recuperarla.
+                            </p>
 
                             <div className="mt-6 flex justify-center gap-3">
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setShowDeleteModal(false)
-                                        setPostToDelete(null)
+                                        setShowDeleteModal(false);
+                                        setPostToDelete(null);
                                     }}
                                     disabled={deleting}
                                     className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
@@ -509,6 +553,6 @@ function PostDetailPage() {
             </div>
         </div>
     );
-};
+}
 
 export default PostDetailPage;
