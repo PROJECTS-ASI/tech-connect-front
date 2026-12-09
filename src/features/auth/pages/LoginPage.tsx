@@ -31,6 +31,7 @@ function LoginPage() {
             const result = await loginUser(email.trim(), password);
             console.log('Inicio de sesión exitoso:', result);
             navigate('/feed');
+
         } catch (error) {
             console.error(error);
             setErrorMessage(error instanceof Error ? error.message : 'Ocurrió un error al iniciar sesión.');
