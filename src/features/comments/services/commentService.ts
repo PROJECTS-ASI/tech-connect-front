@@ -1,4 +1,4 @@
-import { supabase } from '../../../lib/supabase'
+import { getSessionUserId, supabase } from '../../../lib/supabase'
 import type { Comment } from '../../../types/CommentModel'
 import { createNotification } from '../../notifications/services/notificationService'
 
@@ -27,11 +27,11 @@ const COMMENT_SELECT = 'id, post_id, user_id, parent_id, content, created_at, up
 async function resolveCurrentUserId(currentUserId?: string | null): Promise<string> {
     if (currentUserId) return currentUserId
 
-    const { data: { user }, error } = await supabase.auth.getUser()
-    if (error || !user) {
+    const userId = await getSessionUserId()
+    if (!userId) {
         throw new Error('Debes iniciar sesión para realizar esta acción.')
     }
-    return user.id
+    return userId
 }
 
 // Consultar comentarios de una publicación (con datos del autor)

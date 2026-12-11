@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
-import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil } from 'lucide-react'
-import { supabase } from '../../../lib/supabase'
+import { ImagePlus, Send, MessageCircle, X, Trash2, Pencil, CalendarDays, ArrowRight } from 'lucide-react'
+import { getSessionUserId, supabase } from '../../../lib/supabase'
 import { createPost, deletePost, updatePost } from '../services/postService'
 import { uploadPostImage } from '../services/postImageService'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,9 @@ import FollowButton from '../../follows/components/FollowButton'
 import { followUser, getMyFollowingIds, unfollowUser } from '../../follows/services/followService'
 import { EMPTY_REACTION_SUMMARY, getReactionsSummaryByPostIds, type ReactionSummary } from '../../reactions/services/reactionService'
 import { getCommentCountsByPostIds } from '../../comments/services/commentService'
+import { getEvents } from '../../events/services/eventsService'
+import type { EventData } from '../../events/types/EventData'
+import { getDiscoverUsers, type DiscoverUser } from '../../discover/services/discoverService'
 
 interface FeedPost {
     id: string
@@ -27,6 +30,7 @@ interface FeedPost {
 
 function FeedPage() {
     const [firstName, setFirstName] = useState('Usuario');
+    const [currentUserAvatar, setCurrentUserAvatar] = useState<string | null>(null);
     const [posts, setPosts] = useState<FeedPost[]>([]);
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState('');
@@ -41,6 +45,8 @@ function FeedPage() {
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
     const [reactionsByPost, setReactionsByPost] = useState<Record<string, ReactionSummary>>({});
     const [commentCountsByPost, setCommentCountsByPost] = useState<Record<string, number>>({});
+    const [upcomingEvents, setUpcomingEvents] = useState<EventData[]>([]);
+    const [suggestedPeople, setSuggestedPeople] = useState<DiscoverUser[]>([]);
 
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [editContent, setEditContent] = useState('');
@@ -59,18 +65,20 @@ function FeedPage() {
     useEffect(() => {
         async function loadFeed() {
             try {
-                const { data: { user }, error: authError } = await supabase.auth.getUser();
-                if (authError || !user) {
+                const userId = await getSessionUserId();
+                if (!userId) {
                     setErrorMessage('No se pudo identificar al usuario.');
                     return;
                 };
-                setCurrentUserId(user.id);
+                setCurrentUserId(userId);
 
-                // Obtener perfil, publicaciones y seguidos en paralelo
-                const [profileResponse, postsResponse, myFollowingIds] = await Promise.all([
-                    supabase.from('users').select('first_name').eq('id', user.id).maybeSingle(),
+                // Viaje 1 en paralelo: perfil, posts, seguidos, eventos y sugerencias
+                const [profileResponse, postsResponse, myFollowingIds, eventsResult, discoverResult] = await Promise.all([
+                    supabase.from('users').select('first_name, avatar_url').eq('id', userId).maybeSingle(),
                     supabase.from('posts').select(`id,user_id,content,image_url,type,created_at,users(first_name,last_name,avatar_url)`).eq('type', 'POST').order('created_at', { ascending: false }),
-                    getMyFollowingIds(user.id),
+                    getMyFollowingIds(userId),
+                    getEvents().catch(() => [] as EventData[]),
+                    getDiscoverUsers(userId).catch(() => null),
                 ]);
 
                 if (profileResponse.error) throw profileResponse.error;
@@ -78,18 +86,30 @@ function FeedPage() {
 
                 if (profileResponse.data) {
                     setFirstName(profileResponse.data.first_name);
+                    setCurrentUserAvatar(profileResponse.data.avatar_url ?? null);
                 };
 
                 const loadedPosts = (postsResponse.data ?? []) as unknown as FeedPost[];
                 const postIds = loadedPosts.map((post) => post.id);
+
+                // Viaje 2 en paralelo: reacciones y conteo de comentarios de los posts visibles
                 const [reactionsMap, commentCountsMap] = await Promise.all([
-                    getReactionsSummaryByPostIds(postIds, user.id),
+                    getReactionsSummaryByPostIds(postIds, userId),
                     getCommentCountsByPostIds(postIds),
                 ]);
+
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const activeEvents = eventsResult.filter((ev) => {
+                    const endDate = new Date(`${ev.registrationEnd.slice(0, 10)}T23:59:59`);
+                    return endDate >= today;
+                });
 
                 setFollowingIds(myFollowingIds);
                 setReactionsByPost(reactionsMap);
                 setCommentCountsByPost(commentCountsMap);
+                setUpcomingEvents((activeEvents.length > 0 ? activeEvents : eventsResult).slice(0, 3));
+                setSuggestedPeople(discoverResult ? discoverResult.suggestions.slice(0, 3) : []);
                 setPosts(loadedPosts);
             } catch (error) {
                 console.error('Error al cargar el feed:', error)
@@ -321,6 +341,18 @@ function FeedPage() {
         });
     };
 
+    function formatEventDate(date: string | null | undefined) {
+        if (!date) return 'Fecha por confirmar';
+        const match = date.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!match) return 'Fecha por confirmar';
+        const [, year, month, day] = match;
+        return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString('es-PE', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+    };
+
     function formatDate(date: string) {
         return new Date(date).toLocaleString('es-PE', {
             timeZone: 'America/Lima',
@@ -347,7 +379,17 @@ function FeedPage() {
                     {/* Crear publicación (interfaz provisional) */}
                     <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-5">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-semibold">{firstName.charAt(0).toUpperCase()}</div>
+                            {currentUserAvatar ? (
+                                <img
+                                    src={currentUserAvatar}
+                                    alt={firstName}
+                                    className="w-10 h-10 rounded-full object-cover shrink-0"
+                                />
+                            ) : (
+                                <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-semibold shrink-0">
+                                    {firstName.charAt(0).toUpperCase()}
+                                </div>
+                            )}
                             
                             <textarea
                                 value={content}
@@ -433,16 +475,20 @@ function FeedPage() {
                             <article key={post.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
                                 <div className="flex items-center justify-between gap-3 mb-4">
                                     <div className="flex items-center gap-3 min-w-0">
-                                        {post.users?.avatar_url ? (
-                                            <img src={post.users.avatar_url} alt="Avatar" className="w-10 h-10 rounded-full object-cover shrink-0"/>
-                                        ) : (
-                                            <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold shrink-0">
-                                                {post.users?.first_name?.charAt(0) ?? 'U'}
-                                            </div>
-                                        )}
+                                        <Link to={`/profile/${post.user_id}`} className="shrink-0">
+                                            {post.users?.avatar_url ? (
+                                                <img src={post.users.avatar_url} alt="Avatar" className="w-10 h-10 rounded-full object-cover"/>
+                                            ) : (
+                                                <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold">
+                                                    {post.users?.first_name?.charAt(0) ?? 'U'}
+                                                </div>
+                                            )}
+                                        </Link>
 
                                         <div className="min-w-0">
-                                            <p className="text-xs font-semibold text-slate-800 truncate">{post.users?.first_name} {post.users?.last_name}</p>
+                                            <Link to={`/profile/${post.user_id}`} className="text-xs font-semibold text-slate-800 hover:text-blue-600 transition block truncate">
+                                                {post.users?.first_name} {post.users?.last_name}
+                                            </Link>
                                             <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(post.created_at)}</p>
                                         </div>
                                     </div>
@@ -616,13 +662,99 @@ function FeedPage() {
                     </div>
 
                     <div className="bg-white rounded-xl border border-slate-200 p-4">
-                        <h3 className="text-sm font-bold text-[#102F60]">Próximos eventos</h3>
-                        <p className="text-xs text-slate-500 mt-2">Aquí encontrarás los próximos eventos y hackathons.</p>
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-[#102F60]">Próximos eventos</h3>
+                            <Link to="/events" className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-0.5">
+                                Ver todos
+                                <ArrowRight size={12} />
+                            </Link>
+                        </div>
+
+                        {upcomingEvents.length === 0 ? (
+                            <p className="text-xs text-slate-500 mt-2">Aquí encontrarás los próximos eventos y hackathons.</p>
+                        ) : (
+                            <div className="mt-3 space-y-2.5">
+                                {upcomingEvents.map((ev) => (
+                                    <Link
+                                        key={ev.id}
+                                        to={`/events/${ev.id}`}
+                                        className="block rounded-lg border border-slate-100 p-2.5 hover:border-blue-200 hover:bg-blue-50/40 transition"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                                                ev.type === 'HACKATHON'
+                                                    ? 'bg-indigo-50 text-indigo-700'
+                                                    : 'bg-sky-50 text-sky-700'
+                                            }`}>
+                                                {ev.type === 'HACKATHON' ? 'Hackathon' : 'Evento'}
+                                            </span>
+                                            <span className="text-[10px] text-slate-400">{ev.modality}</span>
+                                        </div>
+                                        <p className="text-xs font-semibold text-slate-800 mt-1.5 line-clamp-1">{ev.title}</p>
+                                        <p className="text-[10px] text-slate-500 mt-1 inline-flex items-center gap-1">
+                                            <CalendarDays size={11} className="text-slate-400" />
+                                            {formatEventDate(ev.event_date)}
+                                        </p>
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     <div className="bg-white rounded-xl border border-slate-200 p-4">
-                        <h3 className="text-sm font-bold text-[#102F60]">Amplía tu comunidad</h3>
-                        <p className="text-xs text-slate-500 mt-2">Conecta con otros estudiantes y descubre nuevos perfiles.</p>
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-[#102F60]">Amplía tu comunidad</h3>
+                            <Link to="/discover" className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-0.5">
+                                Ver más
+                                <ArrowRight size={12} />
+                            </Link>
+                        </div>
+
+                        {suggestedPeople.length === 0 ? (
+                            <p className="text-xs text-slate-500 mt-2">Conecta con otros estudiantes y descubre nuevos perfiles.</p>
+                        ) : (
+                            <div className="mt-3 space-y-3">
+                                {suggestedPeople.map((person) => {
+                                    const personName = `${person.first_name} ${person.last_name}`.trim();
+                                    const personInitials = `${person.first_name.charAt(0)}${person.last_name.charAt(0)}`.toUpperCase();
+                                    const subtext = person.commonTechs.length > 1
+                                        ? `${person.commonTechs.length} tech en común`
+                                        : person.commonTechs.length === 1
+                                            ? `${person.commonTechs[0]} en común`
+                                            : person.academic_cycle || 'Estudiante de TI';
+
+                                    return (
+                                        <div key={person.id} className="flex items-center justify-between gap-2.5">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <Link to={`/profile/${person.id}`} className="shrink-0">
+                                                    {person.avatar_url ? (
+                                                        <img src={person.avatar_url} alt={personName} className="w-9 h-9 rounded-full object-cover" />
+                                                    ) : (
+                                                        <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center text-xs font-semibold">
+                                                            {personInitials}
+                                                        </div>
+                                                    )}
+                                                </Link>
+                                                <div className="min-w-0">
+                                                    <Link to={`/profile/${person.id}`} className="block truncate text-xs font-semibold text-slate-800 hover:text-blue-600 transition">
+                                                        {personName}
+                                                    </Link>
+                                                    <p className="truncate text-[10px] text-slate-500">{subtext}</p>
+                                                </div>
+                                            </div>
+
+                                            <FollowButton
+                                                targetUserId={person.id}
+                                                currentUserId={currentUserId}
+                                                isFollowing={followingIds.has(person.id)}
+                                                onToggle={handleToggleFollow}
+                                                className="px-2.5 py-1 text-[11px]"
+                                            />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
                 </aside>
             </div>

@@ -1,12 +1,12 @@
-import { supabase } from '../../../lib/supabase'
+import { getSessionUserId, supabase } from '../../../lib/supabase'
 import { createNotification } from '../../notifications/services/notificationService'
 
 async function resolveCurrentUserId(currentUserId?: string): Promise<string> {
     if (currentUserId) return currentUserId
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('No se pudo identificar al usuario.')
-    return user.id
+    const userId = await getSessionUserId()
+    if (!userId) throw new Error('No se pudo identificar al usuario.')
+    return userId
 }
 
 // Obtener en una sola consulta todos los IDs que sigo (evita N+1 en listas)

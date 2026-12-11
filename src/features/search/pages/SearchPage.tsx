@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Search, Users, FileText, MessageCircle } from 'lucide-react'
-import { supabase } from '../../../lib/supabase'
+import { getSessionUserId } from '../../../lib/supabase'
 import { searchUsers, searchPosts, type UserSearchResult, type PostSearchResult } from '../services/searchService'
 import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
@@ -37,18 +37,17 @@ function SearchPage() {
                 setLoading(true);
                 setErrorMessage('');
 
-                const [{ data: { user } }, userResults, postResults] = await Promise.all([
-                    supabase.auth.getUser(),
-                    searchUsers(searchTerm),
-                    searchPosts(searchTerm),
-                ]);
-
-                const userId = user?.id ?? null;
+                const userId = await getSessionUserId();
                 setCurrentUserId(userId);
 
-                const postIds = postResults.map((post) => post.id);
-                const [myFollowingIds, reactionsMap, commentCountsMap] = await Promise.all([
+                const [userResults, postResults, myFollowingIds] = await Promise.all([
+                    searchUsers(searchTerm),
+                    searchPosts(searchTerm),
                     userId ? getMyFollowingIds(userId) : Promise.resolve(new Set<string>()),
+                ]);
+
+                const postIds = postResults.map((post) => post.id);
+                const [reactionsMap, commentCountsMap] = await Promise.all([
                     getReactionsSummaryByPostIds(postIds, userId),
                     getCommentCountsByPostIds(postIds),
                 ]);

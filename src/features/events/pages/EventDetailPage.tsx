@@ -23,7 +23,7 @@ import type { EventData } from '../types/EventData'
 import { getEventById } from '../services/eventsService'
 import {
     cancelRegistration,
-    getRegisteredEventIds,
+    isRegisteredForEvent,
     registerForEvent,
 } from '../services/registrationsService'
 
@@ -118,8 +118,17 @@ function EventDetailPage() {
                 setLoading(true)
                 setErrorMessage('')
 
-                // Primero cargamos la información del concurso.
-                const eventData = await getEventById(id)
+                // Cargamos detalle del concurso e inscripción del usuario en paralelo.
+                const [eventData, isSaved] = await Promise.all([
+                    getEventById(id),
+                    isRegisteredForEvent(id).catch((registrationError) => {
+                        console.info(
+                            'No se pudo consultar la inscripción del usuario:',
+                            registrationError
+                        )
+                        return false
+                    }),
+                ])
 
                 if (!isMounted) return
 
@@ -127,22 +136,6 @@ function EventDetailPage() {
                     setEvent(null)
                     return
                 }
-
-                // La consulta de inscripciones es independiente.
-                // Si falla, el detalle del concurso seguirá mostrándose.
-                let isSaved = false
-
-                try {
-                    const registeredIds = await getRegisteredEventIds()
-                    isSaved = registeredIds.includes(eventData.id)
-                } catch (registrationError) {
-                    console.info(
-                        'No se pudo consultar la inscripción del usuario:',
-                        registrationError
-                    )
-                }
-
-                if (!isMounted) return
 
                 setEvent(eventData)
                 setRegistered(eventData.isRegistered || isSaved)

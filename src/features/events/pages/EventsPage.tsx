@@ -7,6 +7,7 @@ import {
     CircleHelp,
     Ticket,
     ArrowLeft,
+    X,
 } from 'lucide-react'
 
 import type { EventData } from '../types/EventData'
@@ -102,6 +103,7 @@ function EventsPage() {
     const [errorMessage, setErrorMessage] = useState('')
 
     const [showMyRegistrations, setShowMyRegistrations] = useState(false)
+    const [showHowToModal, setShowHowToModal] = useState(false)
 
     const [filters, setFilters] = useState<EventFiltersState>({
         search: '',
@@ -120,29 +122,26 @@ function EventsPage() {
                 setLoading(true)
                 setErrorMessage('')
 
-                // Primero cargamos el catálogo.
-                const data = await getEvents()
-
-                // Después consultamos las inscripciones del usuario.
-                // Si no hay sesión o falla esta consulta, el catálogo
-                // seguirá disponible, pero sin marcar inscripciones.
-                let registeredIds: string[] = []
-
-                try {
-                    registeredIds = await getRegisteredEventIds()
-                } catch (registrationError) {
-                    console.warn(
-                        'No se pudieron cargar las inscripciones:',
-                        registrationError
-                    )
-                }
+                // Cargamos catálogo e inscripciones del usuario en paralelo.
+                // Si falla la consulta de inscripciones, el catálogo sigue disponible.
+                const [data, registeredIds] = await Promise.all([
+                    getEvents(),
+                    getRegisteredEventIds().catch((registrationError) => {
+                        console.warn(
+                            'No se pudieron cargar las inscripciones:',
+                            registrationError
+                        )
+                        return [] as string[]
+                    }),
+                ])
 
                 if (!isMounted) return
 
+                const registeredSet = new Set(registeredIds)
                 const eventsWithRegistrations = data.map((event) => ({
                     ...event,
                     isRegistered:
-                        event.isRegistered || registeredIds.includes(event.id),
+                        event.isRegistered || registeredSet.has(event.id),
                 }))
 
                 setEvents(eventsWithRegistrations)
@@ -177,7 +176,20 @@ function EventsPage() {
         return events
     }, [showMyRegistrations, events])
 
-    const featuredEvent = events.find((event) => event.featured)
+    // Muestra en el banner superior el evento abierto más próximo por fecha (o el más cercano disponible).
+    const featuredEvent = useMemo(() => {
+        const openEvent = events.find(
+            (event) =>
+                getRegistrationStatus(event.registrationStart, event.registrationEnd) === 'OPEN'
+        )
+        if (openEvent) return openEvent
+
+        const upcomingEvent = events.find(
+            (event) =>
+                getRegistrationStatus(event.registrationStart, event.registrationEnd) === 'UPCOMING'
+        )
+        return upcomingEvent ?? events[0]
+    }, [events])
 
     // Aplica los filtros al catálogo o a las inscripciones.
     const filteredEvents = useMemo(() => {
@@ -224,7 +236,6 @@ function EventsPage() {
                     matchesSelectedCategory
                 )
             })
-            .sort((a, b) => Number(b.featured) - Number(a.featured))
     }, [filters, eventsToShow])
 
     // Cuenta las convocatorias abiertas.
@@ -405,7 +416,7 @@ function EventsPage() {
 
                         <button
                             type="button"
-                            onClick={() => navigate('/events/help')}
+                            onClick={() => setShowHowToModal(true)}
                             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-50"
                         >
                             <CircleHelp size={15} />
@@ -446,6 +457,58 @@ function EventsPage() {
                 )}
 
             </div>
+
+            {showHowToModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    onClick={() => setShowHowToModal(false)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="mb-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-[#102F61]">
+                                <CircleHelp size={20} className="text-blue-600" />
+                                <h2 className="text-base font-bold">¿Cómo participar?</h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowHowToModal(false)}
+                                className="text-slate-400 hover:text-slate-600 transition"
+                                aria-label="Cerrar"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <ol className="space-y-3 text-xs leading-relaxed text-slate-600">
+                            <li className="flex gap-2.5">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">1</span>
+                                <span>Selecciona el <strong>evento o hackathon</strong> de tu interés que tenga las inscripciones abiertas.</span>
+                            </li>
+                            <li className="flex gap-2.5">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">2</span>
+                                <span>Revisa sus fechas, modalidad, tecnologías y tamaño de equipo en el detalle.</span>
+                            </li>
+                            <li className="flex gap-2.5">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">3</span>
+                                <span>Haz clic en el botón <strong>«Inscribirme»</strong> y listo. Podrás consultar o cancelar tu registro en <strong>Mis inscripciones</strong>.</span>
+                            </li>
+                        </ol>
+
+                        <div className="mt-5 flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setShowHowToModal(false)}
+                                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                            >
+                                Entendido
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </main>
     )
 }
