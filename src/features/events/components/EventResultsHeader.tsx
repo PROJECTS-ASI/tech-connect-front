@@ -23,7 +23,7 @@ function EventResultsHeader({
             </div>
 
             <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <span>Destacados primero</span>
+                <span>Más próximos primero</span>
                 <ArrowDownWideNarrow size={14} />
             </div>
         </div>

@@ -41,7 +41,7 @@ function FeaturedEvent({ event, onClick }: FeaturedEventProps) {
 
                 <div className="min-w-0">
                     <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.16em] text-blue-400">
-                        Destacado · {event.type === 'HACKATHON' ? 'Hackathon' : 'Evento'}
+                        Próximo · {event.type === 'HACKATHON' ? 'Hackathon' : 'Evento'}
                     </p>
 
                     <h2 className="text-lg font-bold leading-tight sm:text-xl">

@@ -1,17 +1,15 @@
 
-import { supabase } from '../../../lib/supabase'
+import { getSessionUserId, supabase } from '../../../lib/supabase'
 
-// Obtener el usuario autenticado
+// Obtener el usuario autenticado (prioriza sesión local en memoria para evitar latencia extra)
 export async function getCurrentUserId(): Promise<string> {
-    const { data, error } = await supabase.auth.getUser()
+    const userId = await getSessionUserId()
 
-    if (error) throw error
-
-    if (!data.user) {
+    if (!userId) {
         throw new Error('Debes iniciar sesión para realizar esta acción.')
     }
 
-    return data.user.id
+    return userId
 }
 
 // Obtener los IDs de eventos en los que está inscrito el usuario

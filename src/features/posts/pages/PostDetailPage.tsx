@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate  } from 'react-router-dom'
 import { ArrowLeft, MessageCircle, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { deletePost, getPostById, updatePost } from '../services/postService'
-import { supabase } from '../../../lib/supabase';
+import { getSessionUserId } from '../../../lib/supabase';
 import { uploadPostImage } from '../services/postImageService';
 import ReactionButtons from '../../reactions/components/ReactionButtons'
 import FollowButton from '../../follows/components/FollowButton'
@@ -57,8 +57,7 @@ function PostDetailPage() {
                 setLoading(true);
                 setError('');
 
-                const { data: { user } } = await supabase.auth.getUser();
-                const userId = user?.id ?? null;
+                const userId = await getSessionUserId();
                 setCurrentUserId(userId);
 
                 const [data, summary] = await Promise.all([
@@ -281,16 +280,20 @@ function PostDetailPage() {
                     <div className="flex items-start justify-between gap-3">
                         {/* Autor */}
                         <div className="flex items-center gap-3 min-w-0">
-                            {author?.avatar_url ? (
-                                <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover shrink-0"/>
-                            ) : (
-                                <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold shrink-0">
-                                    {fullName.charAt(0).toUpperCase()}
-                                </div>
-                            )}
+                            <Link to={`/profile/${post.user_id}`} className="shrink-0">
+                                {author?.avatar_url ? (
+                                    <img src={author.avatar_url} alt={fullName} className="w-11 h-11 rounded-full object-cover"/>
+                                ) : (
+                                    <div className="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-semibold">
+                                        {fullName.charAt(0).toUpperCase()}
+                                    </div>
+                                )}
+                            </Link>
 
                             <div className="min-w-0">
-                                <p className="font-semibold text-slate-800 truncate">{fullName}</p>
+                                <Link to={`/profile/${post.user_id}`} className="font-semibold text-slate-800 hover:text-blue-600 transition block truncate">
+                                    {fullName}
+                                </Link>
                                 <p className="text-xs text-slate-500">
                                     {author?.academic_cycle || 'Estudiante de TI'}
                                 </p>

@@ -1,4 +1,4 @@
-import { supabase } from '../../../lib/supabase'
+import { getSessionUserId, supabase } from '../../../lib/supabase'
 import { createNotification } from '../../notifications/services/notificationService'
 
 export interface ReactionSummary {
@@ -16,9 +16,9 @@ export const EMPTY_REACTION_SUMMARY: ReactionSummary = {
 async function resolveCurrentUserId(currentUserId?: string): Promise<string> {
     if (currentUserId) return currentUserId
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('No se pudo identificar al usuario.')
-    return user.id
+    const userId = await getSessionUserId()
+    if (!userId) throw new Error('No se pudo identificar al usuario.')
+    return userId
 }
 
 // Cuenta likes/dislikes de una publicación y dice qué reacción tengo yo
@@ -49,7 +49,7 @@ export async function getReactionsSummaryByPostIds(
 ): Promise<Record<string, ReactionSummary>> {
     if (postIds.length === 0) return {}
 
-    const userId = currentUserId ?? (await supabase.auth.getUser()).data.user?.id ?? null
+    const userId = currentUserId ?? (await getSessionUserId())
 
     const { data, error } = await supabase
         .from('post_reactions')

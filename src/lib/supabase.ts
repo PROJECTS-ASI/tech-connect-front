@@ -9,3 +9,11 @@ if (!supabaseUrl || !supabasePublishableKey) {
 };
 
 export const supabase = createClient(supabaseUrl, supabasePublishableKey);
+
+export async function getSessionUserId(): Promise<string | null> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user?.id) return session.user.id;
+
+    const { data: { user } } = await supabase.auth.getUser();
+    return user?.id ?? null;
+}

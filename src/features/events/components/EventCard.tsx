@@ -1,6 +1,5 @@
 
 import {
-    Bookmark,
     CalendarDays,
     Clock3,
     Code2,
@@ -62,7 +61,7 @@ function getEventIcon(category?: string) {
     if (normalized.includes('seguridad')) return ShieldCheck
     if (normalized.includes('datos')) return ChartNoAxesCombined
     if (normalized.includes('web') || normalized.includes('desarrollo')) return PanelsTopLeft
-    if (normalized.includes('nube')) return Cloud
+    if (normalized.includes('cloud') || normalized.includes('nube')) return Cloud
     if (normalized.includes('programación')) return Terminal
 
     return Code2
@@ -115,15 +114,6 @@ function EventCard({ event, onClick }: EventCardProps) {
                 <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-blue-600">
                     {event.edition}
                 </span>
-
-                <button
-                    type="button"
-                    aria-label="Guardar concurso"
-                    className="rounded p-1 text-slate-500 transition hover:bg-white hover:text-blue-600"
-                    onClick={(e) => e.currentTarget.classList.toggle('text-blue-600')}
-                >
-                    <Bookmark size={15} strokeWidth={1.7} />
-                </button>
             </div>
 
             {/* Contenido */}
@@ -240,9 +230,11 @@ function EventCard({ event, onClick }: EventCardProps) {
                         disabled={isDisabled}
                         onClick={() => onClick(event.id)}
                         className={`rounded-md px-3 py-1.5 text-[10px] font-semibold transition ${
-                            isDisabled
+                            isRegistered
                                 ? 'cursor-not-allowed bg-emerald-50 text-emerald-700'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
+                                : isDisabled
+                                    ? 'cursor-not-allowed bg-slate-100 text-slate-500'
+                                    : 'bg-blue-600 text-white hover:bg-blue-700'
                         }`}
                     >
                         {buttonLabel}
