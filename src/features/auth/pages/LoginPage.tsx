@@ -8,7 +8,6 @@ function LoginPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [rememberMe, setRememberMe] = useState(false);
 
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
@@ -31,6 +30,7 @@ function LoginPage() {
             const result = await loginUser(email.trim(), password);
             console.log('Inicio de sesión exitoso:', result);
             navigate('/feed');
+
         } catch (error) {
             console.error(error);
             setErrorMessage(error instanceof Error ? error.message : 'Ocurrió un error al iniciar sesión.');
@@ -144,15 +144,6 @@ function LoginPage() {
                                     {showPassword ? 'Ocultar' : 'Ver'}
                                 </button>
                             </div>
-                        </div>
-
-                        {/* Recordarme y recuperar contraseña */}
-                        <div className="flex items-center justify-between gap-3">
-                            <label className="flex cursor-pointer items-center gap-2 text-[10px] text-slate-500">
-                                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-3.5 w-3.5 accent-blue-600" />Recordarme
-                            </label>
-
-                            <Link to="/forgot-password" className="text-[10px] font-semibold text-blue-600 hover:text-blue-700">¿Olvidaste tu contraseña?</Link>
                         </div>
 
                         {/* Error */}

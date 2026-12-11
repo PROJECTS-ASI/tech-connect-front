@@ -1,117 +1,148 @@
-
+import { Link, useNavigate } from 'react-router-dom'
+import { Check } from 'lucide-react'
 import type { Notification } from '../../../types/Notification'
-import type { User } from '../../../types/UserModel'
+import type { NotificationActor } from '../hooks/useNotifications'
 
 interface NotificationItemProps {
     notification: Notification
-    actor: User | null
-    onMarkAsRead: (id: string) => void
-    onDelete: (id: string) => void
+    actor: NotificationActor | null
+    onMarkAsRead: (id: string) => Promise<void> | void
+}
+
+function getMessage(type: Notification['type']) {
+    switch (type) {
+        case 'LIKE':
+            return 'le dio me gusta a tu publicación'
+        case 'COMMENT':
+            return 'comentó tu publicación'
+        case 'REPLY':
+            return 'respondió a tu comentario'
+        case 'FOLLOW':
+            return 'comenzó a seguirte'
+        default:
+            return 'interactuó contigo'
+    }
+}
+
+function getTargetRoute(notification: Notification): string | null {
+    if (notification.type === 'FOLLOW') {
+        return `/profile/${notification.actor_id}`
+    }
+
+    if (notification.post_id) {
+        return `/posts/${notification.post_id}`
+    }
+
+    return null
 }
 
 function NotificationItem({
     notification,
     actor,
     onMarkAsRead,
-    onDelete
 }: NotificationItemProps) {
+    const navigate = useNavigate()
 
-    const getMessage = () => {
-        switch (notification.type) {
-            case 'LIKE':
-                return 'le gustó tu publicación'
+    const actorName = actor
+        ? `${actor.first_name} ${actor.last_name}`.trim()
+        : 'Usuario'
 
-            case 'COMMENT':
-                return 'comentó tu publicación'
+    const initials = actor
+        ? `${actor.first_name.charAt(0)}${actor.last_name.charAt(0)}`.toUpperCase()
+        : 'U'
 
-            case 'REPLY':
-                return 'respondió a un comentario'
+    const formattedDate = new Date(notification.created_at).toLocaleString('es-PE', {
+        timeZone: 'America/Lima',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    })
 
-            case 'FOLLOW':
-                return 'comenzó a seguirte'
+    const targetRoute = getTargetRoute(notification)
 
-            default:
-                return 'interactuó contigo'
+    const handleOpenNotification = async () => {
+        if (!notification.is_read) {
+            await onMarkAsRead(notification.id)
+        }
+
+        if (targetRoute) {
+            navigate(targetRoute)
         }
     }
 
-    const getInitials = () => {
-        if (!actor) return '?'
-
-        return `${actor.first_name.charAt(0)}${actor.last_name.charAt(0)}`
-    }
-
-    const formattedDate = new Intl.DateTimeFormat('es-PE', {
-        dateStyle: 'medium',
-        timeStyle: 'short'
-    }).format(new Date(notification.created_at))
-
     return (
-        <article className={`flex items-center gap-4 p-4 rounded-xl border transition ${
-            notification.is_read
-                ? 'bg-white border-slate-200'
-                : 'bg-blue-50 border-blue-200'
-        }`}>
-
-            {/* Foto del usuario */}
-            {actor?.avatar_url ? (
-                <img
-                    src={actor.avatar_url}
-                    alt="Foto de perfil"
-                    className="w-12 h-12 rounded-full object-cover"
-                />
-            ) : (
-                <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold">
-                    {getInitials()}
-                </div>
-            )}
+        <article
+            onClick={targetRoute ? handleOpenNotification : undefined}
+            className={`flex items-center gap-4 p-4 rounded-xl border transition ${
+                notification.is_read
+                    ? 'bg-white border-slate-200 hover:bg-slate-50'
+                    : 'bg-blue-50 border-blue-200 hover:bg-blue-100/60'
+            } ${targetRoute ? 'cursor-pointer' : ''}`}
+        >
+            {/* Avatar del actor */}
+            <Link
+                to={`/profile/${notification.actor_id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0"
+            >
+                {actor?.avatar_url ? (
+                    <img
+                        src={actor.avatar_url}
+                        alt={actorName}
+                        className="w-11 h-11 rounded-full object-cover"
+                    />
+                ) : (
+                    <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-sm font-semibold">
+                        {initials}
+                    </div>
+                )}
+            </Link>
 
             {/* Información */}
             <div className="flex-1 min-w-0">
                 <p className="text-sm text-slate-800">
-                    <strong>
-                        {actor
-                            ? `${actor.first_name} ${actor.last_name}`
-                            : 'Usuario'}
-                    </strong>{' '}
-                    {getMessage()}
+                    <Link
+                        to={`/profile/${notification.actor_id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-semibold hover:text-blue-600 transition-colors"
+                    >
+                        {actorName}
+                    </Link>{' '}
+                    {getMessage(notification.type)}
                 </p>
 
-                <p className="text-xs text-slate-500 mt-1">
-                    {formattedDate}
-                </p>
+                <div className="mt-1 flex items-center gap-2">
+                    <p className="text-xs text-slate-500">{formattedDate}</p>
 
-                {!notification.is_read && (
-                    <span className="inline-block mt-2 text-xs font-semibold text-blue-600">
-                        Nueva
-                    </span>
-                )}
+                    {!notification.is_read && (
+                        <span className="inline-flex items-center rounded-full bg-blue-600/10 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                            Nueva
+                        </span>
+                    )}
+                </div>
             </div>
 
-            {/* Acciones */}
-            <div className="flex items-center gap-2">
-                {!notification.is_read && (
+            {/* Acción marcar como leída */}
+            {!notification.is_read && (
+                <div
+                    className="flex items-center shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                >
                     <button
+                        type="button"
                         onClick={() => onMarkAsRead(notification.id)}
                         title="Marcar como leída"
-                        className="text-blue-600 hover:text-blue-800 text-sm"
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-100/70 transition-colors"
                     >
+                        <Check size={14} />
                         Leer
                     </button>
-                )}
-
-                <button
-                    onClick={() => onDelete(notification.id)}
-                    title="Eliminar notificación"
-                    className="text-red-500 hover:text-red-700 text-sm"
-                >
-                    Eliminar
-                </button>
-            </div>
-
+                </div>
+            )}
         </article>
     )
 }
 
 export default NotificationItem
-
