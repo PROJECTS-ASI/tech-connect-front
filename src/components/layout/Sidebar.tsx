@@ -1,4 +1,3 @@
-
 import { NavLink } from 'react-router-dom'
 import { Home, Trophy, Users, BookOpen, Hash, ArrowRight } from 'lucide-react'
 
@@ -21,7 +20,7 @@ const navigationItems = [
     },
     {
         label: 'Mi perfil',
-        path: '/profile/me',
+        path: '/profile',
         icon: BookOpen
     }
 ];

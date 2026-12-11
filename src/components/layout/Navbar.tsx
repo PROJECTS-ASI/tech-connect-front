@@ -1,12 +1,12 @@
-
 import { useEffect, useState } from 'react'
-import { Link, useNavigate  } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Code2, Search, CircleHelp, Bell, ChevronDown, LogOut, UserRound } from 'lucide-react'
 
 import { supabase } from '../../lib/supabase'
 import { logoutUser } from '../../features/auth/services/authService'
 
 interface UserProfile {
+    id: string
     first_name: string
     last_name: string
     academic_cycle: string | null
@@ -43,7 +43,11 @@ function Navbar() {
 
             if (authError || !user) return;
 
-            const { data, error } = await supabase.from('users').select('first_name, last_name, academic_cycle, avatar_url').eq('id', user.id).maybeSingle();
+            const { data, error } = await supabase
+                .from('users')
+                .select('id, first_name, last_name, academic_cycle, avatar_url')
+                .eq('id', user.id)
+                .maybeSingle();
 
             if (error) {
                 console.error('Error al obtener el perfil:', error);
@@ -148,7 +152,7 @@ function Navbar() {
                                 type="button"
                                 onClick={() => {
                                     setShowUserMenu(false);
-                                    navigate('/profile/ID_DEL_USUARIO');
+                                    navigate(profile?.id ? `/profile/${profile.id}` : '/profile');
                                 }}
                                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors"
                             >

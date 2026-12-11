@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import RegisterPage from '../features/auth/pages/RegisterPage';
@@ -11,6 +10,8 @@ import PostDetailPage from '../features/posts/pages/PostDetailPage';
 
 import EventsPage from '../features/events/pages/EventsPage';
 import EventDetailPage from '../features/events/pages/EventDetailPage';
+
+import ProfilePage from '../features/profile/pages/ProfilePage';
 
 function PagePlaceholder({ title }: { title: string }) {
     return (
@@ -56,10 +57,9 @@ function AppRouter() {
                         element={<PagePlaceholder title="Notificaciones" />}
                     />
 
-                    <Route
-                        path="/profile/:id"
-                        element={<PagePlaceholder title="Perfil de usuario" />}
-                    />
+                    {/* Perfil propio y de otros usuarios */}
+                    <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/profile/:id" element={<ProfilePage />} />
                 </Route>
 
                 {/* Ruta no encontrada */}
